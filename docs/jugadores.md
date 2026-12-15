@@ -26,6 +26,8 @@ Se crea un acceso directo **Spiced Cider** en el escritorio.
 
 - **Va lento o se cierra por memoria:** en la ventana, **Ajustes** > **Memoria para el juego**. Con 8 GB en tu PC, deja 4 o 6 GB.
 - **Dice que no hay conexión:** revisa tu internet o avisa a quien administra el servidor. Si ya lo tenías instalado, se abre la versión que tenías.
+- **No funciona y no sabes por qué:** **Ajustes** > **Crear informe**, y envía ese archivo a quien administra el servidor.
+- **No quieres entrar directo al servidor:** desactívalo en **Ajustes**.
 - **Algo quedó roto:** **Ajustes** > **Reparar instalación**. Vuelve a comprobar y bajar todos los archivos.
 - **No toques la carpeta de mods a mano:** lo que añadas o quites ahí puede deshacerse en la siguiente actualización.
 - Los datos del juego están en `%LOCALAPPDATA%\SpicedCider`. Puedes borrar esa carpeta cuando quieras para empezar de cero.

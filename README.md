@@ -1,10 +1,20 @@
 # Pugcraft Launcher (Spiced Cider)
 
-[![Pruebas](https://github.com/Emiliox1526/Pugcraft-Launcher/actions/workflows/pruebas.yml/badge.svg)](https://github.com/Emiliox1526/Pugcraft-Launcher/actions/workflows/pruebas.yml)
+[![Pruebas](https://github.com/Emiliox1526/Pugcraft-Launcher/actions/workflows/principal.yml/badge.svg)](https://github.com/Emiliox1526/Pugcraft-Launcher/actions/workflows/principal.yml)
 
 Launcher de Minecraft para Windows que mantiene a todos los jugadores de un servidor con el mismo modpack. El administrador pulsa **Publicar** y cada jugador recibe los cambios la próxima vez que pulsa **Jugar**. Funciona con cuentas premium (Microsoft) y sin premium.
 
 *Windows Minecraft launcher that keeps every player on the same NeoForge modpack. The admin publishes from a panel; players update when they press Play. The interface and guides are in Spanish.*
+
+![Launcher de los jugadores](docs/launcher.png)
+
+## Qué hace
+
+**Para los jugadores:** instala todo solo, se actualiza al jugar, muestra quién está conectado, entra directo al servidor, enseña anuncios y normas, y crea un informe cuando algo falla.
+
+**Para el administrador:** publica con un botón, resume qué mods cambiaron, avisa si hay mods repetidos, vuelve a una versión anterior, pone el servidor en mantenimiento y anuncia cada versión en Discord.
+
+![Panel del administrador](docs/panel.png)
 
 ## Descargar
 
@@ -12,8 +22,8 @@ En la [última versión](https://github.com/Emiliox1526/Pugcraft-Launcher/releas
 
 | Quién eres | Archivo | Guía |
 |---|---|---|
-| Jugador | `Spiced-Cider-Jugadores-X.Y.Z.zip` | [Guía de jugadores](GUIA-JUGADORES.md) |
-| Administrador | `Spiced-Cider-Admin-X.Y.Z.zip` | [Guía de administrador](GUIA-ADMIN.md) |
+| Jugador | `Spiced-Cider-Jugadores-X.Y.Z.zip` | [Guía de jugadores](docs/jugadores.md) |
+| Administrador | `Spiced-Cider-Admin-X.Y.Z.zip` | [Guía de administrador](docs/administrador.md) |
 
 ### Jugadores
 
@@ -23,7 +33,7 @@ En la [última versión](https://github.com/Emiliox1526/Pugcraft-Launcher/releas
 
 ### Administradores
 
-1. Extrae el zip y abre `admin/ADMIN.bat`.
+1. Extrae el zip y abre `Administrador.bat`.
 2. En **Ajustes** elige la carpeta de tu modpack y dónde se publica: este PC (solo para probar) o un VPS.
 3. Escribe qué cambió y pulsa **Publicar**. La primera vez se descargan Java, Freesm y packwiz.
 
@@ -32,7 +42,7 @@ Para que entren otras personas necesitas un VPS con Ubuntu o Debian; `vps/instal
 ## Requisitos
 
 - Windows 10 u 11 de 64 bits, con Edge o Chrome.
-- Un modpack de NeoForge (por defecto, Minecraft 1.21.1). Las versiones se cambian en `admin/admin-config.json`.
+- Un modpack de NeoForge (por defecto, Minecraft 1.21.1). Las versiones se cambian en **Ajustes**.
 
 ## Seguridad
 
@@ -42,11 +52,19 @@ Para que entren otras personas necesitas un VPS con Ubuntu o Debian; `vps/instal
 
 ## Desarrollo
 
+| Carpeta | Contenido |
+|---|---|
+| `launcher/` | Lo que reciben los jugadores. `app/servidor.ps1` y `app/ui/base.css` los usa también el panel |
+| `admin/` | El motor que publica (`admin.ps1`) y la ventana del panel (`panel.ps1`, `panel.html`) |
+| `vps/` | Instalador del servidor web |
+| `docs/` | Guías |
+| `.github/` | Prueba completa, empaquetado y releases |
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File pruebas\prueba-completa.ps1
+powershell -ExecutionPolicy Bypass -File .github\prueba.ps1
 ```
 
-La prueba publica un modpack de mentira, lo instala como jugador y comprueba una actualización. No abre Minecraft.
+La prueba publica un modpack de mentira, lo instala como jugador, lo actualiza y vuelve a la versión anterior. No abre Minecraft.
 
 **Sacar una versión:** añade una sección `## X.Y.Z` a [CHANGELOG.md](CHANGELOG.md), súbela a `main` y crea la etiqueta:
 
@@ -57,4 +75,8 @@ git push origin vX.Y.Z
 
 GitHub pasa las pruebas, crea los zip y publica la release. Esto es para versiones del launcher; los cambios del modpack se publican desde el panel.
 
-Los programas y fuentes de otros autores están en [TERCEROS.md](TERCEROS.md). Este proyecto no está afiliado a Mojang ni a Microsoft.
+## Software de terceros
+
+El panel descarga estos programas de sus páginas oficiales; las versiones exactas están en `admin/origenes.json`: [Freesm Launcher](https://github.com/FreesmTeam/FreesmLauncher) (GPL-3.0), [Eclipse Temurin](https://github.com/adoptium/temurin-build) (GPL-2.0 con Classpath Exception) y [packwiz-installer](https://github.com/packwiz) (MIT). Las fuentes Figtree y Jersey 10 se incluyen con licencia [SIL OFL 1.1](launcher/app/ui/fonts/OFL.txt).
+
+Este proyecto no está afiliado a Mojang ni a Microsoft.

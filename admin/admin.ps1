@@ -1,11 +1,14 @@
 ﻿# Spiced Cider - motor de administrador.
-# Lo normal es usar la ventana (ADMIN.bat). Desde consola tambien funciona:
+# Lo normal es usar la ventana (Administrador.bat). Desde consola tambien funciona:
 #   admin.ps1                 menu sencillo
 #   admin.ps1 cambios         muestra que se subiria, sin subir nada
 #   admin.ps1 publicar        publica los cambios (pregunta que cambio)
 #   admin.ps1 publicar -Mensaje "Nuevas armas" [-Version 1.2.0]
 #   admin.ps1 jugadores       crea el .zip para tus amigos
+#   admin.ps1 restaurar -Restaurar 1.0.0   vuelve a publicar una version guardada
+#   admin.ps1 comunidad       publica anuncio, normas y enlaces, sin cambiar de version
 #   admin.ps1 launcher        publica solo el launcher y sus herramientas
+#   admin.ps1 servir          enciende el servidor local de pruebas
 #   admin.ps1 local           modo de prueba: publica en una carpeta de este PC
 #   admin.ps1 configurar      datos del VPS y clave SSH
 #   admin.ps1 resubir         olvida lo publicado y vuelve a subir todo
@@ -14,6 +17,8 @@ param(
     [Parameter(Position = 0)][string]$Comando = '',
     [string]$Mensaje = '',
     [string]$Version = '',
+    [string]$Restaurar = '',
+    [int]$Puerto = 8080,
     [switch]$Auto,     # sin preguntas (lo usa la ventana)
     [switch]$Tarea,    # deja el avance en estado\tarea.json (lo usa la ventana)
     [switch]$Forzar
@@ -21,6 +26,7 @@ param(
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
 $Tool    = $PSScriptRoot
+$Launcher = Join-Path (Split-Path -Parent $Tool) 'launcher'
 $CfgPath = Join-Path $Tool 'admin-config.json'
 $Estado  = Join-Path $Tool 'estado'
 $HashDb  = Join-Path $Estado 'hashes.json'
@@ -28,11 +34,13 @@ $PubDb   = Join-Path $Estado 'publicado.json'
 $LogPath = Join-Path $Estado 'changelog.txt'
 $LauDb   = Join-Path $Estado 'launcher-publicado.json'
 $LauHash = Join-Path $Estado 'launcher-hashes.json'
+$ModsDb  = Join-Path $Estado 'mods.json'
+$Copias  = Join-Path $Tool 'copias'
 $TareaPath = Join-Path $Estado 'tarea.json'
 $TareaLog  = Join-Path $Estado 'tarea.log'
 $Utf8    = New-Object System.Text.UTF8Encoding $false
 New-Item -ItemType Directory -Force -Path $Estado | Out-Null
-. (Join-Path $Tool 'jugadores/app/servidor.ps1')    # Write-JsonAtomic, Read-JsonSafe
+. (Join-Path $Launcher 'app/servidor.ps1')    # Write-JsonAtomic, Read-JsonSafe
 $script:TareaNombre = $Comando
 
 function Write-Text($path, [string]$text) {
@@ -63,6 +71,7 @@ function Read-Peticion {
     if ($p) {
         if ($p.mensaje) { $script:Mensaje = [string]$p.mensaje }
         if ($p.version) { $script:Version = [string]$p.version }
+        if ($p.restaurar) { $script:Restaurar = [string]$p.restaurar }
     }
 }
 
@@ -87,6 +96,9 @@ function New-DefaultConfig {
         Include   = @('mods', 'config', 'defaultconfigs', 'resourcepacks', 'shaderpacks', 'options.txt')
         Exclude   = @('*.disabled', 'config/spark/*', '*.log', '*.bak')
         Preserve  = @('options.txt')
+        CopiasMax = 5
+        DiscordWebhook = ''
+        Comunidad = [pscustomobject]@{ servidor = ''; aviso = ''; mantenimiento = $false; normas = ''; discord = ''; web = '' }
     }
 }
 
@@ -125,7 +137,7 @@ function Read-Default($prompt, $current) {
     if ([string]::IsNullOrWhiteSpace($v)) { $current } else { $v.Trim() }
 }
 
-# Modo local: publica en una carpeta de este PC y la sirve serve.ps1 en 127.0.0.1:8080
+# Modo local: publica en una carpeta de este PC y la sirve "admin.ps1 servir" en 127.0.0.1:8080
 function Set-ModoLocal {
     $cfg = Get-Config
     $secret = $null
@@ -377,7 +389,7 @@ function Get-LauncherFiles($cfg, [string]$stage) {
         $files.Add([pscustomobject]@{ Rel = "bin/$n"; Path = $p; H = (Get-HashCache $p $cache) })
     }
     # la aplicacion de los jugadores
-    $appDir = Join-Path $Tool 'jugadores/app'
+    $appDir = Join-Path $Launcher 'app'
     $appFiles = @()
     foreach ($rel in (Get-RelFiles $appDir)) {
         $p = Join-Path $appDir $rel
@@ -498,9 +510,9 @@ function Invoke-Jugadores {
     $script:TareaNombre = 'jugadores'
     $cfg = Get-Config
     if (-not $cfg.PublicUrl) { throw 'Falta la dirección del servidor. Activa el modo local o completa los datos del VPS en Ajustes.' }
-    $src = Join-Path $Tool 'jugadores'
+    $src = $Launcher
     foreach ($f in 'Spiced Cider.bat', 'arranque.ps1', 'app/launcher.ps1') {
-        if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { throw "Falta jugadores\$f" }
+        if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { throw "Falta launcher\$f" }
     }
     Set-Tarea 'Creando el paquete para los jugadores' -1
     $stage = Join-Path $env:TEMP 'cider-jugadores'
@@ -532,6 +544,189 @@ cuando quieras: no se pierde nada. Se crea un acceso directo "Spiced Cider" en e
     Say 'Pásaselo a tus amigos. Si cambias de servidor, vuelve a crearlo.'
 }
 
+# ---------------------------------------------------------------- nombres de los mods
+function Read-ModJar([string]$path) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $r = @{ id = ''; n = ''; v = '' }
+    $z = $null
+    try {
+        $z = [System.IO.Compression.ZipFile]::OpenRead($path)
+        $leer = { param($nombre)
+            $e = $z.GetEntry($nombre); if (-not $e) { return '' }
+            $sr = New-Object System.IO.StreamReader($e.Open(), [System.Text.Encoding]::UTF8)
+            try { $sr.ReadToEnd() } finally { $sr.Dispose() }
+        }
+        $t = & $leer 'META-INF/neoforge.mods.toml'
+        if (-not $t) { $t = & $leer 'META-INF/mods.toml' }
+        $i = $t.IndexOf('[[mods]]')
+        if ($i -ge 0) {
+            $t = $t.Substring($i + 8); $fin = $t.IndexOf("`n[["); if ($fin -ge 0) { $t = $t.Substring(0, $fin) }
+            if ($t -match '(?m)^\s*modId\s*=\s*["'']([^"'']+)') { $r.id = $Matches[1] }
+            if ($t -match '(?m)^\s*displayName\s*=\s*"([^"]+)"') { $r.n = $Matches[1] }
+            if ($t -match '(?m)^\s*version\s*=\s*["'']([^"'']+)') { $r.v = $Matches[1] }
+            if ($r.v -match '\$\{') { $r.v = ''; if ((& $leer 'META-INF/MANIFEST.MF') -match '(?m)^Implementation-Version:\s*(\S+)') { $r.v = $Matches[1] } }
+        }
+    } catch { } finally { if ($z) { $z.Dispose() } }
+    $r
+}
+
+# Compara los mods publicados con los de ahora usando su nombre real. Tambien avisa de los repetidos.
+function Get-ModsDiff([string]$root, $cur) {
+    $pub = Read-Db $PubDb
+    $cache = @{}
+    if (Test-Path -LiteralPath $ModsDb) { foreach ($m in (Get-Content -LiteralPath $ModsDb -Raw -Encoding UTF8 | ConvertFrom-Json)) { $cache[$m.h] = $m } }
+    $esMod = { param($p) $p -match '^mods/[^/]+\.jar$' }
+    $info = { param($e)
+        $m = $cache[$e.h]; $archivo = [System.IO.Path]::GetFileNameWithoutExtension($e.p)
+        [pscustomobject]@{ p = $e.p; h = $e.h; id = $(if ($m -and $m.id) { $m.id } else { $archivo }); n = $(if ($m -and $m.n) { $m.n } else { $archivo }); v = $(if ($m) { $m.v } else { '' }) }
+    }
+    $uso = @{}
+    foreach ($e in $cur.Values) {
+        if (-not (& $esMod $e.p)) { continue }
+        if (-not $cache.ContainsKey($e.h)) {
+            $r = Read-ModJar ([System.IO.Path]::Combine($root, $e.p))
+            $cache[$e.h] = [pscustomobject]@{ h = $e.h; id = $r.id; n = $r.n; v = $r.v }
+        }
+        $uso[$e.h] = $true
+    }
+    foreach ($e in $pub.Values) {
+        $uso[$e.h] = $true
+        # tras volver a una version anterior, sus mods se leen de la copia guardada
+        if ((& $esMod $e.p) -and -not $cache.ContainsKey($e.h) -and [System.IO.File]::Exists((Get-ObjetoPath $e.h))) {
+            $r = Read-ModJar (Get-ObjetoPath $e.h)
+            $cache[$e.h] = [pscustomobject]@{ h = $e.h; id = $r.id; n = $r.n; v = $r.v }
+        }
+    }
+    Write-Text $ModsDb (ConvertTo-Json -InputObject @($cache.Values | Where-Object { $uso.ContainsKey($_.h) }) -Compress)
+    $a = @{}; $b = @{}; $rep = @()
+    foreach ($e in $pub.Values) { if (& $esMod $e.p) { $m = & $info $e; $a[$m.id] = $m } }
+    foreach ($g in ($cur.Values | Where-Object { & $esMod $_.p } | ForEach-Object { & $info $_ } | Group-Object id)) {
+        $b[$g.Name] = $g.Group[0]
+        if ($g.Count -gt 1) { $rep += [ordered]@{ n = $g.Group[0].n; archivos = @($g.Group | ForEach-Object { [System.IO.Path]::GetFileName($_.p) } | Sort-Object) } }
+    }
+    $o = [ordered]@{ nuevos = @(); actualizados = @(); quitados = @(); repetidos = $rep; total = $b.Count }
+    if ($a.Count -gt 0) {
+        $o.nuevos = @($b.Values | Where-Object { -not $a.ContainsKey($_.id) } | Sort-Object n | ForEach-Object { [ordered]@{ n = $_.n; v = $_.v } })
+        $o.quitados = @($a.Values | Where-Object { -not $b.ContainsKey($_.id) } | Sort-Object n | ForEach-Object { [ordered]@{ n = $_.n; v = $_.v } })
+        $o.actualizados = @($b.Values | Where-Object { $a.ContainsKey($_.id) -and $a[$_.id].h -ne $_.h } | Sort-Object n | ForEach-Object { [ordered]@{ n = $_.n; de = $a[$_.id].v; v = $_.v } })
+    }
+    $o
+}
+
+# ---------------------------------------------------------------- copias para volver atras
+# copias\objetos guarda cada archivo una sola vez (por su hash); copias\<version>.json dice cuales usa.
+function Get-ObjetoPath([string]$h) { [System.IO.Path]::Combine($Copias, 'objetos', $h.Substring(0, 2), $h) }
+
+function Save-Copia($cfg, [string]$version, [string]$root, $cur, [string]$mc, [string]$neo) {
+    $max = [int]$cfg.CopiasMax
+    if ($max -le 0) { return }
+    try {
+        $faltan = @($cur.Values | Where-Object { -not [System.IO.File]::Exists((Get-ObjetoPath $_.h)) })
+        $bytes = 0L; foreach ($e in $faltan) { $bytes += $e.s }
+        $disco = New-Object System.IO.DriveInfo ([System.IO.Path]::GetPathRoot([System.IO.Path]::GetFullPath($Copias)))
+        if ($disco.AvailableFreeSpace -lt ($bytes + 2GB)) { Say 'Aviso: no hay espacio en el disco para guardar la copia de esta versión.' 'Yellow'; return }
+        $n = 0
+        foreach ($e in $faltan) {
+            $n++; if ($n % 100 -eq 0) { Set-Tarea ('Guardando una copia para poder volver atrás ({0} de {1})' -f $n, $faltan.Count) (80 + 5 * $n / $faltan.Count) }
+            $o = Get-ObjetoPath $e.h
+            if ([System.IO.File]::Exists($o)) { continue }
+            [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($o))
+            [System.IO.File]::Copy([System.IO.Path]::Combine($root, $e.p), "$o.tmp", $true); [System.IO.File]::Move("$o.tmp", $o)
+        }
+        [void][System.IO.Directory]::CreateDirectory($Copias)
+        Write-Text (Join-Path $Copias "$version.json") (ConvertTo-Json -Compress -Depth 4 -InputObject ([ordered]@{ version = $version; fecha = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+            minecraft = $mc; neoforge = $neo; files = @($cur.Values | ForEach-Object { [ordered]@{ p = $_.p; h = $_.h; s = $_.s } }) }))
+        # borra las versiones viejas y los archivos que ya no usa ninguna
+        $todas = @(Get-ChildItem -LiteralPath $Copias -Filter *.json | Sort-Object LastWriteTimeUtc -Descending)
+        $viejas = @($todas | Select-Object -Skip $max)
+        if ($viejas.Count -gt 0) {
+            $viejas | Remove-Item -Force
+            $uso = @{}
+            foreach ($f in ($todas | Select-Object -First $max)) { foreach ($e in (Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).files) { $uso[$e.h] = $true } }
+            Get-ChildItem -LiteralPath (Join-Path $Copias 'objetos') -Recurse -File | Where-Object { -not $uso.ContainsKey($_.Name) } | Remove-Item -Force
+        }
+    } catch { Say "Aviso: no se pudo guardar la copia de esta versión ($($_.Exception.Message))" 'Yellow' }
+}
+
+function Read-Copia([string]$version) {
+    if ($version -notmatch '^\d+(\.\d+){1,3}$') { throw "Versión no válida: $version" }
+    $f = Join-Path $Copias "$version.json"
+    if (-not (Test-Path -LiteralPath $f)) { throw "No hay una copia guardada de la versión $version." }
+    $j = Get-Content -LiteralPath $f -Raw -Encoding UTF8 | ConvertFrom-Json
+    $cur = @{}
+    foreach ($e in $j.files) {
+        if (-not [System.IO.File]::Exists((Get-ObjetoPath $e.h))) { throw "La copia de la versión $version está incompleta (falta $($e.p))." }
+        $cur[$e.p] = $e
+    }
+    [pscustomobject]@{ Datos = $j; Cur = $cur }
+}
+
+# ---------------------------------------------------------------- comunidad y avisos
+function Publish-Comunidad($cfg) {
+    $c = $cfg.Comunidad
+    $o = [ordered]@{ servidor = [string]$c.servidor; aviso = [string]$c.aviso; mantenimiento = [bool]$c.mantenimiento; normas = [string]$c.normas
+                     discord = [string]$c.discord; web = [string]$c.web; ramMB = [int]$cfg.RamMB }
+    $f = Join-Path $env:TEMP 'cider-comunidad.json'
+    Write-Text $f (ConvertTo-Json -InputObject $o)
+    try {
+        if ($cfg.Mode -eq 'local') {
+            [void][System.IO.Directory]::CreateDirectory($cfg.LocalDir)
+            [System.IO.File]::Copy($f, (Join-Path $cfg.LocalDir 'comunidad.json'), $true)
+        } else {
+            $target = "$($cfg.VpsUser)@$($cfg.VpsHost)"; $d = $cfg.RemoteDir.TrimEnd('/')
+            & scp -i $cfg.KeyFile -P $cfg.VpsPort -o StrictHostKeyChecking=accept-new $f "${target}:~/"
+            if ($LASTEXITCODE -ne 0) { throw 'No se pudo subir la información de la comunidad.' }
+            $res = & ssh -i $cfg.KeyFile -p $cfg.VpsPort $target "chmod a+r cider-comunidad.json && mv -f cider-comunidad.json '$d/comunidad.json' && echo COMUNIDAD_OK"
+            if ($res -notcontains 'COMUNIDAD_OK') { throw "El VPS no confirmó el cambio: $res" }
+        }
+    } finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+}
+
+function Invoke-Comunidad {
+    $script:TareaNombre = 'comunidad'
+    $cfg = Get-Config
+    if ($cfg.Mode -eq 'local') { if (-not $cfg.LocalDir) { throw 'Primero elige dónde se publica, en Ajustes.' } } else { Assert-Vps $cfg }
+    Set-Tarea 'Publicando para la comunidad' -1
+    Publish-Comunidad $cfg
+    Say 'Comunidad actualizada. Tus jugadores lo verán en menos de un minuto si tienen el launcher abierto.' 'Green'
+}
+
+function Send-Discord($cfg, [string]$version, [string]$texto) {
+    if (-not $cfg.DiscordWebhook) { return }
+    if ($cfg.Mode -eq 'local') { Say 'No se avisó en Discord porque estás en modo de prueba.'; return }
+    $c = "**$($cfg.PackName) $version**`n$texto"; if ($c.Length -gt 1800) { $c = $c.Substring(0, 1800) + '…' }
+    $json = ConvertTo-Json -InputObject ([ordered]@{ content = $c; allowed_mentions = @{ parse = @() } }) -Depth 4
+    try {
+        [void](Invoke-RestMethod -Uri $cfg.DiscordWebhook -Method Post -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 15)
+        Say 'Aviso enviado a Discord.'
+    } catch { Say 'Aviso: no se pudo avisar en Discord. Revisa el webhook en Comunidad.' 'Yellow' }
+}
+
+# ---------------------------------------------------------------- servidor local de pruebas
+# Sirve admin\web solo en este PC (127.0.0.1).
+function Invoke-Servir {
+    $root = Join-Path $Tool 'web'
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    $root = [System.IO.Path]::GetFullPath($root) + '\'
+    $l = New-Object System.Net.HttpListener
+    $l.Prefixes.Add("http://127.0.0.1:$Puerto/")
+    try { $l.Start() } catch { throw "No pude abrir el puerto $Puerto. Puede que ya esté encendido." }
+    Say "Servidor de prueba encendido en el puerto $Puerto. Ctrl+C para cerrar." 'Green'
+    while ($l.IsListening) {
+        try { $ctx = $l.GetContext() } catch { break }
+        $res = $ctx.Response
+        try {
+            $path = [System.IO.Path]::GetFullPath($root + $ctx.Request.Url.LocalPath.TrimStart('/').Replace('/', '\'))
+            if (-not $path.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) -or -not [System.IO.File]::Exists($path)) { $res.StatusCode = 404 }
+            else {
+                $fs = [System.IO.File]::OpenRead($path)
+                try { $res.ContentType = 'application/octet-stream'; $res.ContentLength64 = $fs.Length; $fs.CopyTo($res.OutputStream) } finally { $fs.Dispose() }
+            }
+        } catch { try { $res.StatusCode = 500 } catch { } }
+        finally { try { $res.Close() } catch { } }
+    }
+}
+
 # ---------------------------------------------------------------- comandos del modpack
 function Publish-Local($cfg, $scan, $diff, $stage) {
     $dest = [System.IO.Path]::GetFullPath($cfg.LocalDir)
@@ -559,18 +754,14 @@ function Publish-Local($cfg, $scan, $diff, $stage) {
     [System.IO.File]::Copy((Join-Path $stage 'cider-changelog.txt'), (Join-Path $dest 'changelog.txt'), $true)
 }
 
-function Get-CambiosResumen {
-    $cfg = Get-Config
-    $scan = Get-PackFiles $cfg
-    $cur = Get-Hashes $scan
-    $diff = Get-Diff $cur
+function Get-CambiosResumen($cfg, $scan, $cur, $diff) {
     $bytes = 0; foreach ($r in $diff.Changed) { $bytes += $cur[$r].s }
     $lista = @($diff.Changed | ForEach-Object { [ordered]@{ p = $_; s = $cur[$_].s; nuevo = ($diff.Nuevos -contains $_) } } | Select-Object -First 400)
     [ordered]@{
         fecha = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); version = $cfg.Version; siguiente = (Step-Version $cfg.Version)
         total = $diff.Changed.Count; bytes = $bytes; cambiados = $lista
         totalBorrados = $diff.Removed.Count; borrados = @($diff.Removed | Select-Object -First 400)
-        archivosModpack = $scan.Files.Count
+        archivosModpack = $scan.Files.Count; mods = (Get-ModsDiff $scan.Root $cur)
     }
 }
 
@@ -583,7 +774,8 @@ function Invoke-Cambios {
     $diff = Get-Diff $cur
     Show-Diff $diff $cur
     if ($Tarea) {
-        $r = Get-CambiosResumen
+        Set-Tarea 'Leyendo los mods' 90
+        $r = Get-CambiosResumen $cfg $scan $cur $diff
         Write-JsonAtomic (Join-Path $Estado 'cambios.json') $r
     }
 }
@@ -596,12 +788,30 @@ function Invoke-Publicar {
         if (-not $cfg.LocalDir -or -not $cfg.PublicUrl) { throw 'El modo local no está configurado. Actívalo en Ajustes.' }
     } else { Assert-Vps $cfg }
     Set-Tarea 'Revisando archivos' 0
-    $scan = Get-PackFiles $cfg
-    $cur = Get-Hashes $scan
-    $diff = Get-Diff $cur
+    $mc = [string]$cfg.Minecraft; $neo = [string]$cfg.NeoForge; $copia = $null
+    if ($Restaurar) {
+        # se publica desde la copia guardada; la carpeta del modpack no se toca
+        $copia = Read-Copia $Restaurar
+        $cur = $copia.Cur; $mc = [string]$copia.Datos.minecraft; $neo = [string]$copia.Datos.neoforge
+        $arbol = Join-Path $env:TEMP 'cider-restaurar'
+        if (Test-Path -LiteralPath $arbol) { Remove-Item -LiteralPath $arbol -Recurse -Force }
+        $diff = Get-Diff $cur
+        foreach ($rel in $diff.Changed) {
+            $dst = [System.IO.Path]::Combine($arbol, $rel)
+            [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($dst))
+            [System.IO.File]::Copy((Get-ObjetoPath $cur[$rel].h), $dst, $true)
+        }
+        $scan = [pscustomobject]@{ Root = $arbol }
+        if (-not $Mensaje) { $script:Mensaje = "Volvemos a la versión $Restaurar." }
+    } else {
+        $scan = Get-PackFiles $cfg
+        $cur = Get-Hashes $scan
+        $diff = Get-Diff $cur
+    }
     Show-Diff $diff $cur
     if ($diff.Changed.Count -eq 0 -and $diff.Removed.Count -eq 0 -and -not $Version) {
-        Say 'No hay cambios en el modpack.' 'Green'
+        Say $(if ($Restaurar) { "Tus jugadores ya tienen los archivos de la versión $Restaurar." } else { 'No hay cambios en el modpack.' }) 'Green'
+        Publish-Comunidad $cfg
         Publish-Launcher $cfg
         return
     }
@@ -631,7 +841,7 @@ function Invoke-Publicar {
     $indexPath = Join-Path $stage 'cider-index.toml'
     Write-Text $indexPath $sb.ToString()
     $indexHash = (Get-FileHash -LiteralPath $indexPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    $pack = "name = $(ConvertTo-TomlString $cfg.PackName)`nversion = $(ConvertTo-TomlString $newVersion)`npack-format = `"packwiz:1.1.0`"`n`n[index]`nfile = `"index.toml`"`nhash-format = `"sha256`"`nhash = `"$indexHash`"`n`n[versions]`nminecraft = $(ConvertTo-TomlString $cfg.Minecraft)`nneoforge = $(ConvertTo-TomlString $cfg.NeoForge)`n"
+    $pack = "name = $(ConvertTo-TomlString $cfg.PackName)`nversion = $(ConvertTo-TomlString $newVersion)`npack-format = `"packwiz:1.1.0`"`n`n[index]`nfile = `"index.toml`"`nhash-format = `"sha256`"`nhash = `"$indexHash`"`n`n[versions]`nminecraft = $(ConvertTo-TomlString $mc)`nneoforge = $(ConvertTo-TomlString $neo)`n"
     Write-Text (Join-Path $stage 'cider-pack.toml') $pack
 
     # changelog (el mensaje puede tener varias lineas)
@@ -670,7 +880,7 @@ mv -f cider-changelog.txt "`$D/changelog.txt"
 chmod a+r "`$D/index.toml" "`$D/pack.toml" "`$D/changelog.txt"
 if [ -f cider-borrar.txt ]; then
   ( cd "`$D" && while IFS= read -r f; do
-      case "`$f" in ''|/*|*..*|index.toml|pack.toml|launcher/*) continue;; esac
+      case "`$f" in ''|/*|*..*|index.toml|pack.toml|comunidad.json|launcher/*) continue;; esac
       rm -f -- "`$f"
     done < ~/cider-borrar.txt
     find . -mindepth 1 -type d -empty -delete )
@@ -696,7 +906,14 @@ echo PUBLICADO_OK
     Remove-Item -LiteralPath $stage -Recurse -Force
     Say "Versión $newVersion publicada. Tus amigos la recibirán al darle a Jugar." 'Green'
 
+    Publish-Comunidad $cfg
+    if ($copia) {
+        Remove-Item -LiteralPath $arbol -Recurse -Force -ErrorAction SilentlyContinue
+        Say 'Tu carpeta del modpack sigue igual. Corrígela antes de volver a publicar.' 'Yellow'
+        Write-Text (Join-Path $Copias "$newVersion.json") (ConvertTo-Json -InputObject ([ordered]@{ version = $newVersion; fecha = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); minecraft = $mc; neoforge = $neo; files = $copia.Datos.files }) -Compress -Depth 4)
+    } else { Save-Copia $cfg $newVersion $scan.Root $cur $mc $neo }
     Publish-Launcher $cfg
+    Send-Discord $cfg $newVersion $msgLimpio
 
     if ($cfg.Mode -ne 'local') {
         try {
@@ -733,19 +950,22 @@ function Show-Menu {
         Write-Host '3) Crear paquete para jugadores'
         Write-Host '4) Modo local de prueba'
         Write-Host '5) Configurar VPS y clave'
-        Write-Host '6) Salir'
+        Write-Host '6) Volver a una versión anterior'
+        Write-Host '7) Salir'
         $op = Read-Host 'Opción'
-        if ($op -eq '6') { return }
+        if ($op -eq '7') { return }
         try {
             switch ($op) {
                 '1' { Invoke-Cambios } '2' { Invoke-Publicar } '3' { Invoke-Jugadores }
-                '4' { Invoke-Local } '5' { Invoke-Configurar } default { }
+                '4' { Invoke-Local } '5' { Invoke-Configurar }
+                '6' { $script:Restaurar = Read-Host 'Versión a la que quieres volver'; try { Invoke-Publicar } finally { $script:Restaurar = ''; $script:Mensaje = '' } } default { }
             }
         } catch { Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red }
     }
 }
 
 try {
+    if ($Comando -eq 'servir') { Invoke-Servir; exit 0 }
     if ($Tarea) { if (Test-Path -LiteralPath $TareaLog) { Remove-Item -LiteralPath $TareaLog -Force } }
     switch ($Comando.ToLowerInvariant()) {
         ''           { Show-Menu }
@@ -755,6 +975,8 @@ try {
         'jugadores'  { Invoke-Jugadores }
         'instancia'  { Invoke-Jugadores }
         'launcher'   { Invoke-Launcher }
+        'comunidad'  { Invoke-Comunidad }
+        'restaurar'  { if (-not $Restaurar -and -not $Auto) { $script:Restaurar = Read-Host 'Versión a la que quieres volver' }; Invoke-Publicar }
         'local'      { Invoke-Local }
         'resubir'    { Invoke-Resubir }
         default      { Write-Host "Comando desconocido: $Comando" }

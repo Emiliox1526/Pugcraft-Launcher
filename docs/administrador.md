@@ -1,27 +1,27 @@
 # Spiced Cider: guía de administrador
 
-Tú editas el modpack como siempre, en tu carpeta de Modrinth. Cuando quieras mandar una actualización abres **ADMIN.bat**, escribes qué cambió y pulsas **Publicar**. Tus amigos la reciben sola la próxima vez que pulsen Jugar.
+Tú editas el modpack como siempre, en tu carpeta de Modrinth. Cuando quieras mandar una actualización abres **Administrador.bat**, escribes qué cambió y pulsas **Publicar**. Tus amigos la reciben sola la próxima vez que pulsen Jugar.
 
 ## Qué hay en esta carpeta
 
 | Archivo | Para qué |
 |---|---|
-| `admin/ADMIN.bat` | Abre el panel de administrador (doble clic) |
-| `admin/ADMIN-CONSOLA.bat` | Lo mismo pero en una consola, por si el panel no abre |
-| `admin/panel/` | La ventana del panel |
-| `admin/admin.ps1` | El motor que publica (lo usa el panel) |
-| `admin/jugadores/` | El launcher de tus amigos (ventana, botón Jugar, actualizaciones) |
-| `admin/FreesmLauncher/` | Opcional. Si pones aquí tu propio Freesm, de aquí salen Freesm y Java para tus amigos; si no, se descargan las versiones oficiales |
-| `admin/bin/` | Freesm, Java y packwiz-installer listos para repartir (se crea solo) |
+| `Administrador.bat` | Abre el panel (doble clic). `Administrador.bat consola` abre un menú de texto, por si el panel no abre |
+| `launcher/` | El launcher de tus amigos |
+| `admin/` | El programa del panel y tus datos: configuración, historial y copias |
 | `vps/instalar-vps.sh` | Prepara el VPS, se ejecuta una sola vez |
 
-Todo lo que genera el panel (hashes, historial, avisos) se guarda en `admin/estado/`.
+Todo lo que genera el panel (hashes, historial, avisos) se guarda en `admin/estado/`, y las versiones guardadas en `admin/copias/`. Si tienes tu propio Freesm en `admin/FreesmLauncher/`, se reparte ese; si no, se descarga la versión oficial.
 
 ## El panel
 
 **Publicar.** Compara tu carpeta del modpack con lo último que publicaste y lista lo que cambió: archivos nuevos, cambiados y los que se quitarán a tus jugadores. Escribe un mensaje corto (lo verán tus jugadores en Novedades) y pulsa **Publicar**. Si quieres un número de versión distinto al que sugiere, pulsa «Elegir otro número».
 
-**Historial.** Todo lo publicado, con su mensaje.
+Los mods aparecen con su nombre. **Escribirlo con los cambios** redacta el mensaje por ti. Si hay dos archivos del mismo mod, sale un aviso rojo: quita el viejo antes de publicar.
+
+**Historial.** Todo lo publicado, con su mensaje. **Volver a esta versión** publica otra vez los archivos de esa versión, con un número nuevo. Tu carpeta del modpack no cambia, así que corrige allí el problema antes de volver a publicar. Se guardan las últimas 5 versiones publicadas desde la 1.1.0 del launcher; el número se cambia en Ajustes. La primera copia ocupa lo mismo que tu modpack; las siguientes, solo lo que cambió.
+
+**Comunidad.** Anuncio, mantenimiento, dirección del servidor de Minecraft, Discord, página web y normas. **Publicar para todos** lo envía al momento, sin sacar una versión nueva. Para anunciar cada versión en Discord, crea un webhook en tu canal y pégalo aquí. En modo de prueba no se avisa en Discord.
 
 **Jugadores.**
 - *Paquete para tus amigos:* crea `Spiced Cider - jugadores.zip` (unos 200 KB). Se lo pasas a tus amigos.
@@ -33,7 +33,7 @@ Todo lo que genera el panel (hashes, historial, avisos) se guarda en `admin/esta
 
 ## Probar primero en tu PC (sin VPS)
 
-1. Abre **ADMIN.bat**. Si el punto naranja aparece en Ajustes, entra y pulsa **Usar el modo de prueba**.
+1. Abre **Administrador.bat**. Si el punto naranja aparece en Ajustes, entra y pulsa **Usar el modo de prueba**.
 2. En **Publicar** pulsa **Publicar** con el mensaje «primera versión». Copia todo el pack a `admin/web`; la primera vez tarda un rato.
 3. En **Jugadores** pulsa **Probar como un amigo**. Se abre el launcher de los jugadores: pon un nombre, pulsa Instalar y jugar, y espera. La primera vez descarga Java, Freesm y los mods desde tu propio PC.
 4. Prueba una actualización: cambia o quita un mod en tu carpeta de Modrinth, publica, y vuelve a pulsar Jugar en la ventana de prueba. Debe bajar solo lo que cambió.
@@ -86,7 +86,7 @@ Lo que está en `Include` dentro de `admin/admin-config.json`: `mods`, `config`,
 
 ## Cambiar la versión de NeoForge
 
-Cambia `NeoForge` en `admin/admin-config.json` y publica. El instalador actualiza la versión de NeoForge en la instancia de cada amigo.
+Cámbiala en **Ajustes** y publica junto con algún cambio del modpack. El instalador actualiza la versión de NeoForge en la instancia de cada amigo.
 
 ## Actualizar el panel
 
@@ -95,10 +95,11 @@ Descarga el nuevo `Spiced-Cider-Admin` de GitHub, cierra el panel y copia el con
 ## Si algo sale mal
 
 - **La subida falla:** los jugadores siguen viendo la versión anterior (el índice se publica al final). Pulsa Publicar otra vez.
-- **Quieres volver atrás:** restaura tus archivos y publica de nuevo. El pack queda igual que tu carpeta.
+- **Una versión salió mal:** en Historial pulsa **Volver a esta versión** en la anterior.
+- **A un amigo no le funciona:** pídele que pulse **Crear informe** en los Ajustes de su launcher y te mande el archivo. No incluye su usuario de Windows ni la dirección secreta.
 - **Perdiste la carpeta `estado/`:** en Ajustes > Avanzado pulsa **Volver a subir todo** y publica.
 - **Cambiaste el Java o Freesm de `FreesmLauncher`:** en Ajustes > Avanzado pulsa **Volver a preparar Java y Freesm**.
-- **El panel no abre:** usa `ADMIN-CONSOLA.bat`, y mira `admin/estado/panel-error.txt`.
+- **El panel no abre:** usa `Administrador.bat consola`, y mira `admin/estado/panel-error.txt`.
 - **El VPS está caído:** a tus amigos el launcher les dice que no hay conexión y abre la versión que ya tienen instalada.
 
 ## Más adelante

@@ -8,12 +8,12 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
-$Panel = $PSScriptRoot
-$Tool  = Split-Path -Parent $Panel
+$Tool  = $PSScriptRoot
+$App   = [System.IO.Path]::Combine((Split-Path -Parent $Tool), 'launcher', 'app')
 $IsWin = ($env:OS -eq 'Windows_NT')
 $PSExe = (Get-Process -Id $PID).Path
 $Utf8  = New-Object System.Text.UTF8Encoding $false
-. ([System.IO.Path]::Combine($Tool, 'jugadores', 'app', 'servidor.ps1'))
+. (Join-Path $App 'servidor.ps1')
 
 $AdminPs1  = Join-Path $Tool 'admin.ps1'
 $CfgPath   = Join-Path $Tool 'admin-config.json'
@@ -25,6 +25,7 @@ $CambiosPath = Join-Path $Estado 'cambios.json'
 $LogPath   = Join-Path $Estado 'changelog.txt'
 $LauDb     = Join-Path $Estado 'launcher-publicado.json'
 $ServePid  = Join-Path $Estado 'serve.pid'
+$Copias    = Join-Path $Tool 'copias'
 New-Item -ItemType Directory -Force -Path $Estado | Out-Null
 
 $script:ArrancadoEn = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
@@ -39,6 +40,7 @@ function Get-AdminCfg {
         PackDir = (Join-Path $appdata 'ModrinthApp\profiles\Spiced Cider (1)'); PackName = 'Spiced Cider'; Mode = 'local'
         LocalDir = ''; Version = '1.0.0'; VpsHost = ''; VpsUser = 'cider'; VpsPort = 22; RemoteDir = ''; PublicUrl = ''
         KeyFile = (Join-Path $HOME '.ssh\cider_admin'); FreesmDir = (Join-Path $Tool 'FreesmLauncher')
+        Minecraft = '1.21.1'; NeoForge = '21.1.267'; RamMB = 6144; CopiasMax = 5; DiscordWebhook = ''; Comunidad = $null
     }
     $c = Read-JsonSafe $CfgPath
     if ($c) {
@@ -54,11 +56,6 @@ function Save-AdminCfg([hashtable]$cambios) {
     if (-not $raw) { $raw = [pscustomobject](Get-AdminCfg) }
     foreach ($k in $cambios.Keys) { $raw | Add-Member -NotePropertyName $k -NotePropertyValue $cambios[$k] -Force }
     [System.IO.File]::WriteAllText($CfgPath, ((ConvertTo-Json -InputObject $raw -Depth 6).Replace("`r`n", "`n")), $Utf8)
-}
-
-function Test-Vivo($id) {
-    if (-not $id) { return $false }
-    [bool](Get-Process -Id ([int]$id) -ErrorAction SilentlyContinue)
 }
 
 function Test-Puerto([int]$puerto) {
@@ -138,7 +135,7 @@ function Start-ServidorLocal {
     if ($puerto -le 0) { throw 'El modo de prueba no está activado. Actívalo en Ajustes.' }
     if (Test-Puerto $puerto) { return }
     $opc = if ($IsWin) { '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden' } else { '-NoProfile' }
-    $sp = @{ FilePath = $PSExe; ArgumentList = "$opc -File `"$(Join-Path $Tool 'serve.ps1')`" -Port $puerto"; PassThru = $true }
+    $sp = @{ FilePath = $PSExe; ArgumentList = "$opc -File `"$AdminPs1`" servir -Puerto $puerto"; PassThru = $true }
     if ($IsWin) { $sp.WindowStyle = 'Hidden' }
     $p = Start-Process @sp
     [System.IO.File]::WriteAllText($ServePid, [string]$p.Id, $Utf8)
@@ -162,25 +159,12 @@ function Stop-ServidorLocal {
 }
 
 # ------------------------------------------------------------------ historial
-function ConvertFrom-Changelog([string]$txt) {
-    $out = New-Object System.Collections.ArrayList
-    $cur = $null
-    foreach ($l in ($txt -split "`r?`n")) {
-        if ($l -match '^==\s+(\S+)\s+\((.+)\)\s*$') {
-            if ($cur) { [void]$out.Add($cur) }
-            $cur = @{ version = $Matches[1]; fecha = $Matches[2]; mensaje = ''; resumen = '' }
-        } elseif ($cur -and $l.Trim() -ne '') {
-            if ($l -match '^\+\d+ archivos') { $cur.resumen = $l.Trim() }
-            else { $cur.mensaje = (($cur.mensaje + "`n" + $l.Trim()).Trim()) }
-        }
-    }
-    if ($cur) { [void]$out.Add($cur) }
-    @($out | Select-Object -First 100)
-}
-
 function Get-Historial {
     if (-not (Test-Path -LiteralPath $LogPath)) { return @() }
-    ConvertFrom-Changelog ([System.IO.File]::ReadAllText($LogPath, $Utf8))
+    foreach ($v in (ConvertFrom-Changelog ([System.IO.File]::ReadAllText($LogPath, $Utf8)))) {
+        $v.copia = ($v.version -match '^[\d.]+$' -and (Test-Path -LiteralPath (Join-Path $Copias "$($v.version).json")))
+        $v
+    }
 }
 
 # ------------------------------------------------------------------ estado para la ventana
@@ -188,7 +172,7 @@ function Get-CambiosResumen {
     $c = Read-JsonSafe $CambiosPath
     if (-not $c) { return $null }
     @{ fecha = [string]$c.fecha; version = [string]$c.version; siguiente = [string]$c.siguiente; total = [int]$c.total
-       bytes = [int64]$c.bytes; totalBorrados = [int]$c.totalBorrados; archivosModpack = [int]$c.archivosModpack }
+       bytes = [int64]$c.bytes; totalBorrados = [int]$c.totalBorrados; archivosModpack = [int]$c.archivosModpack; mods = $c.mods }
 }
 
 function Get-EstadoUi {
@@ -212,6 +196,8 @@ function Get-EstadoUi {
     $pub = ''
     $pk = [string]$cfg.KeyFile + '.pub'
     if (Test-Path -LiteralPath $pk) { try { $pub = ([System.IO.File]::ReadAllText($pk)).Trim() } catch { } }
+    $com = [ordered]@{ servidor = ''; aviso = ''; mantenimiento = $false; normas = ''; discord = ''; web = '' }
+    if ($cfg.Comunidad) { foreach ($k in @($com.Keys)) { if ($null -ne $cfg.Comunidad.$k) { $com[$k] = $cfg.Comunidad.$k } } }
     $prueba = $false
     if ($script:PruebaPid -and (Test-Vivo $script:PruebaPid)) { $prueba = $true }
     @{
@@ -219,7 +205,9 @@ function Get-EstadoUi {
         packDir = [string]$cfg.PackDir; packOk = (Test-Path -LiteralPath ([string]$cfg.PackDir))
         publicUrl = [string]$cfg.PublicUrl
         ajustes = @{ packDir = [string]$cfg.PackDir; vpsHost = [string]$cfg.VpsHost; vpsUser = [string]$cfg.VpsUser; vpsPort = [int]$cfg.VpsPort
-                     remoteDir = [string]$cfg.RemoteDir; publicUrl = [string]$cfg.PublicUrl; freesmDir = [string]$cfg.FreesmDir }
+                     remoteDir = [string]$cfg.RemoteDir; publicUrl = [string]$cfg.PublicUrl; freesmDir = [string]$cfg.FreesmDir
+                     minecraft = [string]$cfg.Minecraft; neoforge = [string]$cfg.NeoForge; ramMB = [int]$cfg.RamMB; copiasMax = [int]$cfg.CopiasMax }
+        comunidad = $com; discordAviso = [bool]$cfg.DiscordWebhook; juego = (Get-ServidorJuego ([string]$com.servidor))
         freesmOk = (Test-Path -LiteralPath (Join-Path ([string]$cfg.FreesmDir) 'freesmlauncher.exe'))
         claveExiste = (Test-Path -LiteralPath ([string]$cfg.KeyFile)); clavePublica = $pub
         servidor = $servidor; zip = $zipInfo; launcher = $lau; pruebaAbierta = $prueba
@@ -248,10 +236,57 @@ function Set-Ajustes($c) {
         if (-not [int]::TryParse([string]$c.vpsPort, [ref]$n) -or $n -lt 1 -or $n -gt 65535) { throw 'El puerto SSH debe ser un número entre 1 y 65535.' }
         $nuevo.VpsPort = $n
     }
+    foreach ($par in @(@('minecraft', 'Minecraft'), @('neoforge', 'NeoForge'))) {
+        if ($null -eq $c.($par[0])) { continue }
+        $v = ([string]$c.($par[0])).Trim()
+        if ($v -notmatch '^\d+(\.\d+)+(-[A-Za-z0-9.]+)?$') { throw "La versión de $($par[1]) no es válida. Ejemplo: $(if ($par[1] -eq 'Minecraft') { '1.21.1' } else { '21.1.267' })" }
+        $nuevo[$par[1]] = $v
+    }
+    if ($null -ne $c.ramMB) {
+        $n = 0; if (-not [int]::TryParse([string]$c.ramMB, [ref]$n) -or $n -lt 2048 -or $n -gt 32768) { throw 'La memoria recomendada no es válida.' }
+        $nuevo.RamMB = $n
+    }
+    if ($null -ne $c.copiasMax) {
+        $n = 0; if (-not [int]::TryParse([string]$c.copiasMax, [ref]$n) -or $n -lt 0 -or $n -gt 50) { throw 'Las versiones guardadas deben ser un número entre 0 y 50.' }
+        $nuevo.CopiasMax = $n
+    }
     if ($nuevo.ContainsKey('VpsHost') -and $nuevo.VpsHost -notmatch '^[A-Za-z0-9.\-:\[\]]*$') { throw 'La IP o el dominio del VPS no es válido.' }
     if ($nuevo.ContainsKey('VpsUser') -and $nuevo.VpsUser -notmatch '^[A-Za-z0-9_.\-]*$') { throw 'El usuario del VPS no es válido.' }
     if ($nuevo.ContainsKey('RemoteDir') -and $nuevo.RemoteDir -notmatch '^[A-Za-z0-9_./\-]*$') { throw 'La carpeta remota solo puede tener letras, números y / . _ -' }
     Save-AdminCfg $nuevo
+}
+
+function Set-Comunidad($c) {
+    $o = [ordered]@{}
+    foreach ($k in 'servidor', 'aviso', 'normas', 'discord', 'web') { $o[$k] = ([string]$c.$k).Trim() }
+    $o.mantenimiento = [bool]$c.mantenimiento
+    if ($o.servidor -and -not (Test-DirJuego $o.servidor)) { throw 'La dirección del servidor no es válida. Ejemplo: play.midominio.com o 203.0.113.10:25565' }
+    if ($o.discord -and $o.discord -notmatch '^https://[^\s"]+$') { throw 'La invitación de Discord debe empezar por https://' }
+    if ($o.web -and $o.web -notmatch '^https?://[^\s"]+$') { throw 'La página web debe empezar por http:// o https://' }
+    if ($o.aviso.Length -gt 300) { throw 'El anuncio es demasiado largo (máximo 300 letras).' }
+    if ($o.normas.Length -gt 4000) { throw 'Las normas son demasiado largas (máximo 4000 letras).' }
+    $n = @{ Comunidad = [pscustomobject]$o }
+    if ($null -ne $c.webhook) {
+        $w = ([string]$c.webhook).Trim()
+        if ($w -and $w -notmatch '^https://([a-z]+\.)?discord(app)?\.com/api/webhooks/\d+/[A-Za-z0-9_\-]+$') { throw 'Ese webhook de Discord no es válido. Debe empezar por https://discord.com/api/webhooks/' }
+        $n.DiscordWebhook = $w
+    }
+    Save-AdminCfg $n
+}
+
+# Carpetas de modpacks que ya hay en este PC, para no tener que escribir la ruta.
+function Get-Perfiles {
+    $bases = @()
+    if ($env:APPDATA) { $bases += (Join-Path $env:APPDATA 'ModrinthApp\profiles'), (Join-Path $env:APPDATA 'PrismLauncher\instances') }
+    if ($env:USERPROFILE) { $bases += (Join-Path $env:USERPROFILE 'curseforge\minecraft\Instances') }
+    foreach ($b in $bases) {
+        if (-not (Test-Path -LiteralPath $b)) { continue }
+        foreach ($d in Get-ChildItem -LiteralPath $b -Directory) {
+            foreach ($p in $d.FullName, (Join-Path $d.FullName '.minecraft'), (Join-Path $d.FullName 'minecraft')) {
+                if (Test-Path -LiteralPath (Join-Path $p 'mods')) { @{ nombre = $d.Name; ruta = $p }; break }
+            }
+        }
+    }
 }
 
 function Test-Conexion {
@@ -306,6 +341,15 @@ $Api = {
             Start-Admin 'publicar'
             return (Get-EstadoUi)
         }
+        'restaurar' {
+            $ver = [string]$cuerpo.version
+            if ($ver -notmatch '^\d+(\.\d+){1,3}$') { throw 'Versión no válida.' }
+            Write-JsonAtomic (Join-Path $Estado 'peticion.json') ([ordered]@{ mensaje = ''; version = ''; restaurar = $ver })
+            Start-Admin 'restaurar'
+            return (Get-EstadoUi)
+        }
+        'comunidad' { Set-Comunidad $cuerpo; Start-Admin 'comunidad'; return (Get-EstadoUi) }
+        'perfiles' { return @{ perfiles = @(Get-Perfiles) } }
         'launcher' { Start-Admin 'launcher'; return (Get-EstadoUi) }
         'launcher-forzar' { Start-Admin 'launcher' '-Forzar'; return (Get-EstadoUi) }
         'jugadores-zip' { Start-Admin 'jugadores'; return (Get-EstadoUi) }
@@ -338,7 +382,7 @@ $Api = {
             if (-not (Test-Path -LiteralPath $cp)) {
                 Write-JsonAtomic $cp ([ordered]@{ nombre = ''; tipo = 'offline'; ramMB = 6144; acceso = $true })
             }
-            $launcher = [System.IO.Path]::Combine($Tool, 'jugadores', 'app', 'launcher.ps1')
+            $launcher = Join-Path $App 'launcher.ps1'
             $opc = if ($IsWin) { '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden' } else { '-NoProfile' }
             $sp = @{ FilePath = $PSExe; ArgumentList = "$opc -File `"$launcher`" -Servidor `"$($cfg.PublicUrl)`" -Datos `"$datos`""; PassThru = $true }
             if ($IsWin) { $sp.WindowStyle = 'Hidden' }
@@ -376,7 +420,7 @@ try {
     $url = "http://127.0.0.1:$($srv.Port)/"
     if ($SinVentana) { Write-Host "URL=$url TOKEN=$token" }
     $ventana = $null; $abierta = Get-Date
-    if (-not $SinVentana) { $ventana = Open-Ventana $url 1120 740 (Join-Path $Estado 'ventana') }
+    if (-not $SinVentana) { $ventana = Open-Ventana $url 1180 780 (Join-Path $Estado 'ventana') }
     $tick = {
         if ($SinVentana) { return }
         $seg = ((Get-Date) - $abierta).TotalSeconds
@@ -385,7 +429,7 @@ try {
         if (-not $viva -and ((Get-Date) - $script:Latido).TotalSeconds -gt 60 -and $seg -gt 60) { $script:CiderStop = $true }
     }
     try {
-        Start-CiderLoop -Srv $srv -UiDir (Join-Path $Panel 'ui') -Api $Api -Token $token -OnTick $tick
+        Start-CiderLoop -Srv $srv -UiDir (Join-Path $App 'ui') -Inicio (Join-Path $Tool 'panel.html') -Api $Api -Token $token -OnTick $tick
     } finally {
         try { $srv.Listener.Stop() } catch { }
     }

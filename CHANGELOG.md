@@ -1,5 +1,27 @@
 # Cambios
 
+## 1.1.0
+
+**Jugadores**
+
+- Ventana nueva: el botón Jugar siempre a la vista y un letrero con cuánta gente hay en el servidor.
+- Pestaña Servidor con jugadores conectados, Discord, página web y normas.
+- Anuncios y aviso de mantenimiento.
+- Al pulsar Jugar se entra directo al servidor. Se puede desactivar en Ajustes.
+- Memoria recomendada según el PC, acceso a las capturas e informe de errores sin datos privados.
+
+**Administrador**
+
+- Volver a una versión anterior desde Historial, sin tocar tu carpeta del modpack.
+- Lista de mods nuevos, cambiados y quitados con su nombre real, que también escribe el mensaje por ti.
+- Aviso de mods repetidos antes de publicar.
+- Sección Comunidad: anuncio, mantenimiento, servidor, enlaces, normas y aviso automático en Discord.
+- Elegir el modpack de una lista y cambiar las versiones de Minecraft y NeoForge desde Ajustes.
+
+**Proyecto**
+
+- Menos archivos y carpetas más claras. El panel se abre con `Administrador.bat`, en la carpeta principal.
+
 ## 1.0.0
 
 Primera versión pública.

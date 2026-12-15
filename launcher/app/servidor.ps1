@@ -44,10 +44,11 @@ function Send-Json($ctx, $obj, [int]$code = 200) {
     Send-Bytes $ctx $code 'application/json; charset=utf-8' ([System.Text.Encoding]::UTF8.GetBytes($json))
 }
 
-function Send-Static($ctx, [string]$UiDir, [string]$rel, [string]$Token) {
+function Send-Static($ctx, [string]$UiDir, [string]$rel, [string]$Token, [string]$Inicio = '') {
     if ($rel -eq '' -or $rel -eq '/') { $rel = '/index.html' }
     $root = [System.IO.Path]::GetFullPath($UiDir)
     $full = [System.IO.Path]::GetFullPath((Join-Path $root $rel.TrimStart('/').Replace('/', [System.IO.Path]::DirectorySeparatorChar)))
+    if ($Inicio -and $rel -eq '/index.html') { $full = [System.IO.Path]::GetFullPath($Inicio); $root = Split-Path -Parent $full }
     if (-not $full.StartsWith($root) -or -not (Test-Path -LiteralPath $full -PathType Leaf)) {
         Send-Bytes $ctx 404 'text/plain; charset=utf-8' ([System.Text.Encoding]::UTF8.GetBytes('No encontrado')); return
     }
@@ -64,7 +65,7 @@ function Send-Static($ctx, [string]$UiDir, [string]$rel, [string]$Token) {
 # Bucle principal. $Api recibe: metodo, ruta (sin /api/), cuerpo (objeto o $null), query.
 # $OnTick se ejecuta cada ~500 ms mientras no hay peticiones. Para parar: $script:CiderStop = $true
 function Start-CiderLoop {
-    param($Srv, [string]$UiDir, [scriptblock]$Api, [string]$Token, [scriptblock]$OnTick)
+    param($Srv, [string]$UiDir, [scriptblock]$Api, [string]$Token, [scriptblock]$OnTick, [string]$Inicio = '')
     $listener = $Srv.Listener
     $hostOk = @("127.0.0.1:$($Srv.Port)", "localhost:$($Srv.Port)")
     while (-not $script:CiderStop -and $listener.IsListening) {
@@ -98,7 +99,7 @@ function Start-CiderLoop {
                     Send-Json $ctx @{ error = $_.Exception.Message } 500
                 }
             } else {
-                Send-Static $ctx $UiDir $path $Token
+                Send-Static $ctx $UiDir $path $Token $Inicio
             }
         } catch {
             try { $ctx.Response.Abort() } catch { }
@@ -154,3 +155,88 @@ function Read-JsonSafe([string]$path) {
     }
     $null
 }
+
+function Test-Vivo($id) {
+    if (-not $id) { return $false }
+    [bool](Get-Process -Id ([int]$id) -ErrorAction SilentlyContinue)
+}
+
+function ConvertFrom-Changelog([string]$txt, [int]$max = 100) {
+    $out = New-Object System.Collections.ArrayList
+    $cur = $null
+    foreach ($l in ($txt -split "`r?`n")) {
+        if ($l -match '^==\s+(\S+)\s+\((.+)\)\s*$') {
+            if ($cur) { [void]$out.Add($cur) }
+            $cur = @{ version = $Matches[1]; fecha = $Matches[2]; mensaje = ''; resumen = '' }
+        } elseif ($cur -and $l.Trim() -ne '') {
+            if ($l -match '^\+\d+ archivos') { $cur.resumen = $l.Trim() }
+            else { $cur.mensaje = (($cur.mensaje + "`n" + $l.Trim()).Trim()) }
+        }
+    }
+    if ($cur) { [void]$out.Add($cur) }
+    @($out | Select-Object -First $max)
+}
+
+# ------------------------------------------------------------------ estado del servidor de Minecraft
+# Consulta (Server List Ping) en un hilo aparte, para no congelar la ventana.
+$script:PingCodigo = {
+    param([string]$dir)
+    $ErrorActionPreference = 'Stop'
+    function Write-VarInt($m, [int]$v) { do { $b = $v -band 0x7f; $v = $v -shr 7; if ($v) { $b = $b -bor 0x80 }; $m.WriteByte([byte]$b) } while ($v) }
+    function Read-VarInt($s) {
+        $v = 0; $d = 0
+        do { $b = $s.ReadByte(); if ($b -lt 0 -or $d -gt 28) { throw 'respuesta cortada' }; $v = $v -bor (($b -band 0x7f) -shl $d); $d += 7 } while ($b -band 0x80)
+        $v
+    }
+    function Send-Paquete($s, [byte[]]$datos) {
+        $m = New-Object System.IO.MemoryStream; Write-VarInt $m $datos.Length; $m.Write($datos, 0, $datos.Length)
+        $a = $m.ToArray(); $s.Write($a, 0, $a.Length)
+    }
+    $partes = $dir.Split(':'); $h = $partes[0]; $puerto = 25565
+    if ($partes.Count -gt 1) { $puerto = [int]$partes[1] }
+    elseif ($h -notmatch '^[\d.]+$' -and (Get-Command Resolve-DnsName -ErrorAction SilentlyContinue)) {
+        try {
+            $srv = Resolve-DnsName -Name "_minecraft._tcp.$h" -Type SRV -DnsOnly -QuickTimeout -ErrorAction Stop | Where-Object { $_.NameTarget } | Select-Object -First 1
+            if ($srv) { $h = [string]$srv.NameTarget; $puerto = [int]$srv.Port }
+        } catch { }
+    }
+    $c = New-Object System.Net.Sockets.TcpClient
+    try {
+        if (-not $c.ConnectAsync($h, $puerto).Wait(4000)) { throw 'sin respuesta' }
+        $s = $c.GetStream(); $s.ReadTimeout = 5000; $s.WriteTimeout = 5000
+        $m = New-Object System.IO.MemoryStream
+        $m.WriteByte(0); Write-VarInt $m 767
+        $hb = [System.Text.Encoding]::UTF8.GetBytes($h); Write-VarInt $m $hb.Length; $m.Write($hb, 0, $hb.Length)
+        $m.WriteByte([byte]($puerto -shr 8)); $m.WriteByte([byte]($puerto -band 255)); Write-VarInt $m 1
+        Send-Paquete $s $m.ToArray(); Send-Paquete $s ([byte[]]@(0))
+        [void](Read-VarInt $s); [void](Read-VarInt $s); $n = Read-VarInt $s
+        if ($n -le 0 -or $n -gt 2MB) { throw 'respuesta no valida' }
+        $buf = New-Object byte[] $n; $i = 0
+        while ($i -lt $n) { $k = $s.Read($buf, $i, $n - $i); if ($k -le 0) { throw 'respuesta cortada' }; $i += $k }
+        $j = [System.Text.Encoding]::UTF8.GetString($buf) | ConvertFrom-Json
+        @{ activo = $true; jugadores = [int]$j.players.online; maximo = [int]$j.players.max
+           nombres = @($j.players.sample | Where-Object { $_.name -match '^[A-Za-z0-9_]{1,16}$' } | ForEach-Object { [string]$_.name } | Select-Object -First 20) }
+    } catch { @{ activo = $false; jugadores = 0; maximo = 0; nombres = @() } }
+    finally { $c.Close() }
+}
+$script:Ping = @{ dir = ''; ps = $null; h = $null; t = [datetime]::MinValue; r = $null }
+
+# Devuelve el ultimo estado conocido ($null si aun no se sabe) y lanza una consulta nueva cada 30 s.
+function Get-ServidorJuego([string]$dir) {
+    $p = $script:Ping
+    if ($p.ps -and $p.h.IsCompleted) {
+        try { $r = @($p.ps.EndInvoke($p.h)) | Select-Object -Last 1; if ($p.pedido -eq $dir) { $p.r = $r } } catch { }
+        $p.ps.Dispose(); $p.ps = $null
+    }
+    if ($p.dir -ne $dir) { $p.dir = $dir; $p.r = $null; $p.t = [datetime]::MinValue }
+    if (-not (Test-DirJuego $dir)) { return $null }
+    if (-not $p.ps -and ((Get-Date) - $p.t).TotalSeconds -gt 30) {
+        $p.t = Get-Date; $p.pedido = $dir
+        $p.ps = [powershell]::Create()
+        [void]$p.ps.AddScript($script:PingCodigo.ToString()).AddArgument($dir)
+        $p.h = $p.ps.BeginInvoke()
+    }
+    $p.r
+}
+
+function Test-DirJuego([string]$dir) { $dir -match '^[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?(:\d{1,5})?$' }

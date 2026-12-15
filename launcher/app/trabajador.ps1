@@ -7,6 +7,7 @@ param(
     [string]$Nombre = '',
     [string]$Tipo = 'offline',
     [int]$RamMB = 6144,
+    [string]$Entrar = '',
     [switch]$Reparar,
     [switch]$SinActualizar,
     [switch]$Prueba,
@@ -386,6 +387,7 @@ try {
     if (-not (Test-Path -LiteralPath $exe)) { throw 'Falta el motor del juego. Pulsa Jugar para reinstalarlo.' }
     $argLine = "-d `"$FreesmDir`" -l $InstId"
     if ($Tipo -eq 'offline') { $argLine += " -a `"$Nombre`"" }
+    if ($Entrar -and (Test-DirJuego $Entrar)) { $argLine += " -s `"$Entrar`"" }
     $f = Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory $FreesmDir -PassThru
     Write-Log "Freesm lanzado (pid $($f.Id))"
     Start-Sleep -Seconds 4

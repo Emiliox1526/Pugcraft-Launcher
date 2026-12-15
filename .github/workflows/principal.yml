@@ -1,15 +1,27 @@
-# Al subir una etiqueta v1.2.3 prueba el proyecto, crea los .zip y publica la release.
-name: Release
+# Prueba cada cambio. Al subir una etiqueta v1.2.3 ademas crea los .zip y publica la release.
+name: Pruebas y release
 on:
   push:
+    branches: [main]
     tags: ['v*.*.*']
+  pull_request:
 permissions:
   contents: read
 jobs:
   pruebas:
-    uses: ./.github/workflows/pruebas.yml
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Publicar, instalar, actualizar y volver atras
+        shell: powershell
+        run: .\.github\prueba.ps1
+      - name: Crear los paquetes
+        shell: powershell
+        run: .\.github\empaquetar.ps1 -Version 0.0.0
   publicar:
     needs: pruebas
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
     permissions:
       contents: write

@@ -5,30 +5,8 @@
 <title>Spiced Cider · Administrador</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="base.css">
 <style>
-@font-face { font-family: 'Jersey 10'; font-weight: 400; font-display: swap; src: url(fonts/jersey-10-latin-400-normal.woff2) format('woff2'); }
-@font-face { font-family: 'Figtree'; font-weight: 400; font-display: swap; src: url(fonts/figtree-latin-400-normal.woff2) format('woff2'); }
-@font-face { font-family: 'Figtree'; font-weight: 600; font-display: swap; src: url(fonts/figtree-latin-600-normal.woff2) format('woff2'); }
-@font-face { font-family: 'Figtree'; font-weight: 700; font-display: swap; src: url(fonts/figtree-latin-700-normal.woff2) format('woff2'); }
-
-:root {
-  --azul: #6b8dff; --azul-hondo: #4863d9; --azul-sombra: #26358a; --azul-tinta: #0f1c55;
-  --cacao: #2a1815; --cacao-2: #3a2420; --cacao-3: #52342d; --borde: #150b09;
-  --sidra: #e89b6d; --ambar: #df7126; --canela: #8f563b;
-  --tinta: #eef2ff; --tinta-2: #cbb8ae; --hoja: #9fcf7a; --error: #ff9a8c;
-  --px: 4px;
-  --pixel: 'Jersey 10', 'Courier New', monospace;
-  --texto: 'Figtree', 'Segoe UI', system-ui, sans-serif;
-  --marco: 0 calc(var(--px) * -1) 0 0 var(--borde), 0 var(--px) 0 0 var(--borde),
-           calc(var(--px) * -1) 0 0 0 var(--borde), var(--px) 0 0 0 var(--borde);
-}
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-html, body { height: 100%; margin: 0; }
-body { background: var(--cacao); color: var(--tinta); font: 400 15px/1.5 var(--texto); overflow: hidden; user-select: none; }
-button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
-
 .ventana { display: grid; grid-template-columns: 224px 1fr; height: 100vh; }
 
 /* ---------------------------------------------------------------- lateral */
@@ -53,54 +31,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------------------------------------------------------------- contenido */
 .contenido { padding: 24px 38px 16px 38px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.vista { display: none; min-height: 0; flex: 1; flex-direction: column; }
 .contenido[data-vista="publicar"] #v-publicar,
 .contenido[data-vista="historial"] #v-historial,
+.contenido[data-vista="comunidad"] #v-comunidad,
 .contenido[data-vista="jugadores"] #v-jugadores,
 .contenido[data-vista="ajustes"] #v-ajustes { display: flex; }
-h2 { font: 400 31px/1.15 var(--pixel); margin: 0 0 6px; }
-h3 { font: 400 25px/1.2 var(--pixel); margin: 0 0 6px; color: var(--sidra); }
-.sub { color: var(--tinta-2); margin: 0 0 14px; max-width: 62ch; }
-p { margin: 0 0 10px; }
-small, .peque { color: var(--tinta-2); font-size: 13.5px; }
-.desplaza { flex: 1; min-height: 0; overflow: auto; padding: 4px 12px 8px 4px; margin-right: -12px; }
-.desplaza::-webkit-scrollbar, .lista::-webkit-scrollbar { width: 12px; }
-.desplaza::-webkit-scrollbar-track, .lista::-webkit-scrollbar-track { background: var(--cacao-2); }
-.desplaza::-webkit-scrollbar-thumb, .lista::-webkit-scrollbar-thumb { background: var(--canela); border: 3px solid var(--cacao-2); }
-
-/* botones */
-.btn { background: var(--cacao-3); border: 0; height: 40px; padding: 0 18px; cursor: pointer; font-weight: 600; white-space: nowrap;
-  box-shadow: var(--marco), inset 3px 3px 0 rgba(255,255,255,.14), inset -3px -3px 0 rgba(0,0,0,.28); margin: var(--px); }
-.btn:hover { background: #63403a; }
-.btn:active { transform: translateY(2px); }
-.btn:disabled { opacity: .45; cursor: default; transform: none; }
-.btn[aria-pressed="true"] { background: var(--canela); box-shadow: var(--marco), inset 3px 3px 0 rgba(0,0,0,.28), inset -3px -3px 0 rgba(255,255,255,.14); }
-.btn.suave { background: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; padding: 0 6px; height: 32px; color: var(--tinta-2); margin: 0; }
-.btn.suave:hover { color: var(--tinta); background: transparent; }
-.principal { border: 0; cursor: pointer; background: var(--ambar); color: #1d0f0c; height: 60px; padding: 0 34px; margin: var(--px);
-  font: 400 34px/1 var(--pixel); letter-spacing: .02em;
-  box-shadow: var(--marco), inset 4px 4px 0 #f59a52, inset -4px -8px 0 #a94f12; }
-.principal:hover { background: #ea7f2f; }
-.principal:active { transform: translateY(4px); box-shadow: var(--marco), inset 4px 4px 0 #a94f12, inset -4px -4px 0 #f59a52; }
-.principal:disabled { background: var(--canela); color: #3a2018; cursor: default; transform: none;
-  box-shadow: var(--marco), inset 4px 4px 0 #a06848, inset -4px -8px 0 #6f3f29; }
-
-/* campos */
-.campo { display: block; margin: 0 0 16px; }
-.campo > span { display: block; font-weight: 600; margin-bottom: 6px; }
-.campo small { display: block; margin-top: 6px; }
-input[type=text], input[type=number], textarea { width: calc(100% - 8px); margin: var(--px); padding: 0 14px; border: 0; background: var(--cacao-2); font-size: 16px; user-select: text;
-  box-shadow: var(--marco), inset 4px 4px 0 rgba(0,0,0,.35); }
-input[type=text], input[type=number] { height: 44px; }
-textarea { padding: 10px 14px; resize: none; line-height: 1.45; height: 96px; }
-input::placeholder, textarea::placeholder { color: #8d766c; }
-.fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.fila > .campo { flex: 1; min-width: 150px; margin-bottom: 8px; }
-.ok { color: var(--hoja); font-weight: 600; }
-.mal { color: var(--error); font-weight: 600; }
-
 /* tarjetas */
-.tarjeta { background: var(--cacao-2); padding: 18px 20px 14px; margin: 0 4px 22px;
+.tarjeta { background: var(--cacao-2); padding: 18px 20px 14px; margin: 0 4px 20px;
   box-shadow: var(--marco), inset 4px 4px 0 rgba(255,255,255,.05); }
 .tarjeta h3 { margin-bottom: 4px; }
 .tarjeta p:last-child { margin-bottom: 4px; }
@@ -112,10 +49,6 @@ input::placeholder, textarea::placeholder { color: #8d766c; }
 .tarea.mal .linea { color: var(--error); }
 .tarea .det { margin: 3px 0 0; color: var(--tinta-2); white-space: pre-line; }
 .tarea #tareaCerrar { position: absolute; right: 12px; top: 8px; }
-.barra { height: 20px; background: var(--cacao); margin: 12px 4px 8px; position: relative; overflow: hidden; box-shadow: var(--marco), inset 4px 4px 0 rgba(0,0,0,.35); }
-.barra i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--sidra) 0 12px, #b9672f 12px 16px); transition: width .4s steps(12); }
-.barra.indet i { width: 34%; animation: corre 1.5s steps(15) infinite; }
-@keyframes corre { from { margin-left: -34%; } to { margin-left: 100%; } }
 details.logs { margin-top: 4px; }
 details.logs summary { cursor: pointer; color: var(--tinta-2); text-decoration: underline; text-underline-offset: 4px; width: max-content; }
 details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--cacao); font: 12.5px/1.45 Consolas, 'Courier New', monospace; color: var(--tinta-2); max-height: 150px; overflow: auto; white-space: pre-wrap; user-select: text; }
@@ -151,25 +84,18 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
 .lista .vacio { color: var(--tinta-2); display: block; padding: 12px 14px; }
 .publicarFila { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 
-/* historial */
-.nov { padding: 14px 0; border-top: 4px dotted var(--cacao-3); }
-.nov:first-child { border-top: 0; }
-.nov b { font: 400 30px/1 var(--pixel); color: var(--sidra); }
-.nov time { color: var(--tinta-2); margin-left: 10px; font-size: 13.5px; }
-.nov p { margin: 6px 0 0; white-space: pre-line; max-width: 70ch; user-select: text; }
-.nov small { display: block; margin-top: 4px; }
-
 /* clave publica */
 .clave { font: 12.5px/1.45 Consolas, 'Courier New', monospace; background: var(--cacao); padding: 10px 12px; word-break: break-all; color: var(--tinta-2); user-select: text; margin: 6px 4px 10px; }
 .pie { display: flex; gap: 10px; align-items: center; padding-top: 12px; }
 .pie .estadoGuardar { font-weight: 600; }
 
-.perdido { position: fixed; inset: 0; background: rgba(21,11,9,.94); display: none; align-items: center; justify-content: center; text-align: center; padding: 40px; z-index: 10; }
-.perdido.si { display: flex; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  .barra.indet i { width: 100%; opacity: .5; }
-}
+.aviso-rep { margin: 0 4px 14px; padding: 10px 14px; background: #7c3325; font-size: 14px; box-shadow: var(--marco); }
+.aviso-rep b { display: block; }
+.lista .titulo { background: var(--cacao-3); font-weight: 700; border: 0; padding: 5px 14px; }
+.nov .fila { margin-top: 4px; }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
+.juego { font: 400 27px/1.1 var(--pixel); margin: 0 22px 4px; color: #fff; }
+.juego small { display: block; font: 600 13px/1.35 var(--texto); color: var(--azul-tinta); }
 </style>
 </head>
 <body>
@@ -182,10 +108,12 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
     <nav class="nav" aria-label="Secciones">
       <button type="button" data-ir="publicar" aria-current="page">Publicar<i class="punto"></i></button>
       <button type="button" data-ir="historial">Historial</button>
+      <button type="button" data-ir="comunidad">Comunidad</button>
       <button type="button" data-ir="jugadores">Jugadores</button>
       <button type="button" data-ir="ajustes">Ajustes<i class="punto"></i></button>
     </nav>
     <div class="espacio"></div>
+    <p class="juego" id="juego" hidden></p>
     <div class="srv" id="srv"><i></i><span id="srvTexto">Comprobando…</span></div>
   </aside>
 
@@ -221,6 +149,8 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
             <textarea id="mensaje" maxlength="600" placeholder="Por ejemplo: nuevas armas de fuego y jefes más equilibrados"></textarea>
             <small>Lo verán tus jugadores en Novedades.</small>
           </label>
+          <div class="fila" id="filaSugerir" style="margin:-8px 0 14px"><button class="btn" type="button" id="sugerir">Escribirlo con los cambios</button></div>
+          <div class="aviso-rep" id="repetidos" role="alert" hidden></div>
           <div class="publicarFila">
             <button class="principal" type="button" id="publicar">Publicar</button>
             <span class="peque" id="ayudaPublicar"></span>
@@ -241,8 +171,43 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
     <!-- ============================================ historial -->
     <section class="vista" id="v-historial">
       <h2>Historial</h2>
-      <p class="sub">Todo lo que has publicado, de lo más nuevo a lo más viejo.</p>
+      <p class="sub">Si una versión salió mal, vuelve a una anterior: tus jugadores la reciben como una actualización más.</p>
       <div class="desplaza" id="listaHistorial"></div>
+    </section>
+
+    <!-- ============================================ comunidad -->
+    <section class="vista" id="v-comunidad">
+      <h2>Comunidad</h2>
+      <p class="sub">Lo que ven tus jugadores en el launcher. Se publica al momento, sin sacar una versión nueva del modpack.</p>
+      <div class="desplaza" id="formComunidad">
+        <div class="tarjeta">
+          <h3>Anuncio</h3>
+          <label class="campo"><span>Mensaje destacado</span><textarea id="cAviso" maxlength="300" style="height:70px" placeholder="Por ejemplo: el viernes a las 20:00 hay evento de jefes"></textarea><small>Sale arriba del todo en el launcher. Déjalo vacío para quitarlo.</small></label>
+          <label class="marca-casilla"><input type="checkbox" id="cMant"><span><b>Servidor en mantenimiento</b><small>Nadie podrá pulsar Jugar hasta que lo quites.</small></span></label>
+        </div>
+        <div class="tarjeta">
+          <h3>Servidor de Minecraft</h3>
+          <label class="campo"><span>Dirección del servidor</span><input type="text" id="cServidor" spellcheck="false" placeholder="play.midominio.com"><small>El launcher muestra cuánta gente hay y entra directo al pulsar Jugar.</small></label>
+        </div>
+        <div class="tarjeta">
+          <h3>Enlaces y normas</h3>
+          <div class="dos">
+            <label class="campo"><span>Invitación de Discord</span><input type="text" id="cDiscord" spellcheck="false" placeholder="https://discord.gg/…"></label>
+            <label class="campo"><span>Página web</span><input type="text" id="cWeb" spellcheck="false" placeholder="https://…"></label>
+          </div>
+          <label class="campo"><span>Normas</span><textarea id="cNormas" maxlength="4000" style="height:120px" placeholder="Una norma por línea"></textarea></label>
+        </div>
+        <div class="tarjeta">
+          <h3>Avisar en Discord al publicar</h3>
+          <p id="webhookEstado"></p>
+          <label class="campo"><span>Webhook del canal</span><input type="password" id="cWebhook" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…"><small>En Discord: Editar canal, Integraciones, Webhooks. Se guarda solo en este PC; no lo compartas.</small></label>
+          <div class="fila"><button class="btn" type="button" id="quitarWebhook">Dejar de avisar</button></div>
+        </div>
+      </div>
+      <div class="pie">
+        <button class="principal" type="button" id="guardarComunidad" style="height:52px;font-size:30px">Publicar para todos</button>
+        <span class="estadoGuardar" id="estadoComunidad" role="status"></span>
+      </div>
     </section>
 
     <!-- ============================================ jugadores -->
@@ -306,7 +271,13 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
             <input type="text" id="packDir" spellcheck="false">
             <small id="packEstado"></small>
           </label>
-          <div class="fila"><button class="btn" type="button" id="abrirModpack">Abrir carpeta</button></div>
+          <div class="dos">
+            <label class="campo"><span>Versión de Minecraft</span><input type="text" id="minecraft" spellcheck="false"></label>
+            <label class="campo"><span>Versión de NeoForge</span><input type="text" id="neoforge" spellcheck="false"><small>Llega a los jugadores con el próximo cambio del modpack que publiques.</small></label>
+            <label class="campo"><span>Memoria recomendada</span><select id="ramMB"><option value="4096">4 GB</option><option value="6144">6 GB</option><option value="8192">8 GB</option><option value="10240">10 GB</option><option value="12288">12 GB</option></select><small>La que usarán los jugadores nuevos.</small></label>
+            <label class="campo"><span>Versiones guardadas</span><input type="text" id="copiasMax" inputmode="numeric"><small>Para poder volver atrás. Ocupan espacio en tu disco; pon 0 para no guardar.</small></label>
+          </div>
+          <div class="fila"><select id="perfiles" aria-label="Modpacks de este PC" style="width:auto;min-width:260px" hidden></select><button class="btn" type="button" id="abrirModpack">Abrir carpeta</button></div>
         </div>
 
         <div class="tarjeta">
@@ -362,7 +333,7 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
 <div class="perdido" id="perdido" role="alert">
   <div>
     <h2>La ventana perdió la conexión</h2>
-    <p class="sub" style="margin:0 auto">Cierra esta ventana y abre ADMIN.bat otra vez.</p>
+    <p class="sub" style="margin:0 auto">Cierra esta ventana y abre Administrador.bat otra vez.</p>
   </div>
 </div>
 
@@ -374,7 +345,7 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 let E = null, vista = 'publicar', fallos = 0, temporizador = null;
 let modoElegido = 'local', ajustesCargados = false, ajustesSucios = false;
 let cambiosFecha = null, cambiosDatos = null, escaneoInicial = false, ultimoEscaneo = 0;
-let avisoLocal = null, resultado = null, tareaDescartada = 0, tareaVista = null, versionPropia = false, historialVisto = null;
+let avisoLocal = null, resultado = null, tareaDescartada = 0, tareaVista = null, versionPropia = false, historialVisto = null, comSucia = false, perfilesCargados = false;
 
 async function api(ruta, cuerpo) {
   const r = await fetch('/api/' + ruta, {
@@ -408,12 +379,13 @@ function ir(v) {
   if (v === 'ajustes' && E) { cargarAjustes(!ajustesSucios); }
   if (v === 'publicar' && E) renderLista();
   if (v === 'historial') cargarHistorial();
+  if (v === 'comunidad' && E && !comSucia) cargarComunidad();
   render();
 }
 $$('.nav button').forEach((b) => b.addEventListener('click', () => ir(b.dataset.ir)));
 
 // ------------------------------------------------------------------ tira de tarea
-const NOMBRES = { publicar: 'Publicando', cambios: 'Revisando los archivos', launcher: 'Subiendo el launcher', jugadores: 'Creando el paquete', configurar: 'Probando la conexión', local: 'Activando el modo de prueba', resubir: 'Preparando' };
+const NOMBRES = { publicar: 'Publicando', cambios: 'Revisando los archivos', launcher: 'Subiendo el launcher', jugadores: 'Creando el paquete', configurar: 'Probando la conexión', local: 'Activando el modo de prueba', resubir: 'Preparando', comunidad: 'Publicando para la comunidad', restaurar: 'Volviendo a la versión anterior' };
 function renderTarea() {
   const t = E.tarea, cont = $('#tarea');
   const barra = $('#tareaBarra'), det = $('#tareaDet');
@@ -441,7 +413,7 @@ function renderTarea() {
   $('#tareaCerrar').hidden = false;
   ponerLogs(r.log);
 }
-const TITULOS = [/^Versión .+ publicada/, /^No hay cambios/, /^Creado:/, /^Launcher de los jugadores publicado/, /^El launcher de los jugadores ya está al día/, /^Conexión correcta/, /^Modo local listo/, /^Listo\./];
+const TITULOS = [/^Versión .+ publicada/, /^No hay cambios/, /^Creado:/, /^Launcher de los jugadores publicado/, /^El launcher de los jugadores ya está al día/, /^Conexión correcta/, /^Comunidad actualizada/, /^Tus jugadores ya tienen/, /^Modo local listo/, /^Listo\./];
 const RUIDO = /^(Empaquetando|Copiando|Subiendo|Revisando|Probando|Archivos |Launcher: )/;
 function resumenFin(log) {
   const l = (log || []).filter((x) => x && !/^\s/.test(x));
@@ -464,8 +436,9 @@ function render() {
   renderLateral();
   // al terminar una publicacion se vuelve a revisar
   const t = E.tarea;
+  if (!t.nombre && tareaVista && tareaVista.activa) return; // el archivo de la tarea se estaba escribiendo
   if (tareaVista && tareaVista.activa && !t.activa && t.nombre !== 'cambios') { resultado = { nombre: t.nombre, error: t.error, log: t.log }; renderTarea(); }
-  if (tareaVista && tareaVista.activa && !t.activa && t.nombre === 'publicar' && !t.error) { $('#mensaje').value = ''; versionPropia = false; $('#inputVersion').hidden = true; $('#cambiarNum').hidden = false; escanear(); }
+  if (tareaVista && tareaVista.activa && !t.activa && (t.nombre === 'publicar' || t.nombre === 'restaurar') && !t.error) { historialVisto = null; $('#mensaje').value = ''; versionPropia = false; $('#inputVersion').hidden = true; $('#cambiarNum').hidden = false; escanear(); }
   if (tareaVista && tareaVista.activa && !t.activa && t.nombre === 'cambios') cargarCambios(true);
   tareaVista = { activa: t.activa, nombre: t.nombre };
   if (!escaneoInicial && !t.activa) { escaneoInicial = true; escanear(); }
@@ -473,6 +446,7 @@ function render() {
   if (vista === 'publicar') renderPublicar();
   if (vista === 'jugadores') renderJugadores();
   if (vista === 'ajustes') renderAjustes();
+  if (vista === 'comunidad') renderComunidad();
   if (vista === 'historial' && E.tarea && !E.tarea.activa && historialVisto !== E.version) cargarHistorial();
 }
 
@@ -485,6 +459,8 @@ function renderLateral() {
     else txt = 'Servidor de prueba apagado';
   } else { txt = E.configurado ? 'Publicando en tu VPS' : 'VPS sin configurar'; if (E.configurado) s.classList.add('on'); else s.classList.add('mal'); }
   $('#srvTexto').textContent = txt;
+  const j = E.juego, hay = !!E.comunidad.servidor; $('#juego').hidden = !hay;
+  if (hay) $('#juego').innerHTML = !j ? 'Minecraft<small>Comprobando…</small>' : j.activo ? j.jugadores + ' de ' + j.maximo + '<small>jugando ahora</small>' : 'Cerrado<small>Minecraft no responde</small>';
   $('.nav button[data-ir="ajustes"]').classList.toggle('aviso', !E.configurado || !E.packOk);
 }
 
@@ -502,9 +478,20 @@ async function cargarCambios(fuerza) {
 function renderLista() {
   const l = $('#lista'), d = cambiosDatos, c = E.cambios;
   if (!d || !c) { l.innerHTML = '<span class="vacio">Revisando…</span>'; return; }
-  const filas = [];
-  d.cambiados.forEach((f) => filas.push('<div><span class="etq ' + (f.nuevo ? 'nuevo' : 'cambio') + '">' + (f.nuevo ? 'nuevo' : 'cambiado') + '</span><span class="ruta" title="' + esc(f.p) + '">' + esc(f.p) + '</span><span class="peso">' + mb(f.s) + '</span></div>'));
-  d.borrados.forEach((p) => filas.push('<div><span class="etq quita">se quita</span><span class="ruta" title="' + esc(p) + '">' + esc(p) + '</span><span class="peso"></span></div>'));
+  const filas = [], m = c.mods || { nuevos: [], actualizados: [], quitados: [] };
+  const fila = (cl, et, txt, der, tit) => filas.push('<div><span class="etq ' + cl + '">' + et + '</span><span class="ruta" title="' + esc(tit || txt) + '">' + esc(txt) + '</span><span class="peso">' + esc(der || '') + '</span></div>');
+  const nm = m.nuevos.length + m.actualizados.length + m.quitados.length;
+  if (nm) {
+    filas.push('<div class="titulo">Mods</div>');
+    m.nuevos.forEach((x) => fila('nuevo', 'nuevo', x.n, x.v));
+    m.actualizados.forEach((x) => fila('cambio', 'cambiado', x.n, x.de && x.v && x.de !== x.v ? x.de + ' a ' + x.v : x.v));
+    m.quitados.forEach((x) => fila('quita', 'se quita', x.n, x.v));
+  }
+  const esMod = (p) => nm && /^mods\/[^/]+\.jar$/.test(p);
+  const otros = d.cambiados.filter((f) => !esMod(f.p)), fuera = d.borrados.filter((p) => !esMod(p));
+  if (nm && otros.length + fuera.length) filas.push('<div class="titulo">Otros archivos</div>');
+  otros.forEach((f) => fila(f.nuevo ? 'nuevo' : 'cambio', f.nuevo ? 'nuevo' : 'cambiado', f.p, mb(f.s)));
+  fuera.forEach((p) => fila('quita', 'se quita', p));
   const resto = (c.total - d.cambiados.length) + (c.totalBorrados - d.borrados.length);
   if (resto > 0) filas.push('<span class="vacio">…y ' + resto + ' más</span>');
   l.innerHTML = filas.length ? filas.join('') : '<span class="vacio">No hay nada nuevo desde la última vez que publicaste.</span>';
@@ -526,6 +513,10 @@ function renderPublicar() {
     $('#cabFecha').textContent = ocupado && t.nombre === 'cambios' ? 'revisando…' : 'revisado a las ' + hora(c.fecha) + ' · ' + c.archivosModpack + ' archivos en el modpack';
   }
   $('#campoMensaje').hidden = !hay;
+  $('#filaSugerir').hidden = !hay || !redactar();
+  const rep = (c && c.mods && c.mods.repetidos) || [];
+  $('#repetidos').hidden = !rep.length;
+  $('#repetidos').innerHTML = rep.length ? '<b>Hay mods repetidos. El juego puede no abrir.</b>' + rep.map((x) => esc(x.n) + ': ' + esc(x.archivos.join(' y '))).join('<br>') : '';
   const msg = $('#mensaje').value.trim();
   const b = $('#publicar');
   b.hidden = !hay;
@@ -538,6 +529,13 @@ function renderPublicar() {
   b.disabled = !!ayuda;
   $('#ayudaPublicar').textContent = ayuda;
 }
+function redactar() {
+  const m = E.cambios && E.cambios.mods; if (!m) return '';
+  const l = [], linea = (t, x, f) => { if (x.length) l.push(t + ': ' + x.slice(0, 8).map(f).join(', ') + (x.length > 8 ? ' y ' + (x.length - 8) + ' más' : '') + '.'); };
+  linea('Mods nuevos', m.nuevos, (x) => x.n); linea('Actualizados', m.actualizados, (x) => x.n); linea('Quitados', m.quitados, (x) => x.n);
+  return l.join('\n').slice(0, 600);
+}
+$('#sugerir').addEventListener('click', () => { const i = $('#mensaje'), t = i.value.trim(); i.value = ((t ? t + '\n' : '') + redactar()).slice(0, 600); renderPublicar(); i.focus(); });
 $('#mensaje').addEventListener('input', () => { if (E) renderPublicar(); });
 $('#revisar').addEventListener('click', () => escanear());
 $('#cambiarNum').addEventListener('click', () => { versionPropia = true; const i = $('#inputVersion'); i.value = E.cambios ? E.cambios.siguiente : ''; i.hidden = false; $('#cambiarNum').hidden = true; i.focus(); i.select(); renderPublicar(); });
@@ -557,10 +555,41 @@ async function cargarHistorial() {
     const h = await api('historial'); historialVisto = E ? E.version : null;
     const cont = $('#listaHistorial');
     cont.innerHTML = h.versiones.length ? h.versiones.map((n) => '<div class="nov"><b>' + esc(n.version) + '</b><time>' + esc(n.fecha) + '</time>' +
-      (n.mensaje ? '<p>' + esc(n.mensaje) + '</p>' : '') + (n.resumen ? '<small>' + esc(n.resumen) + '</small>' : '') + '</div>').join('')
+      (n.mensaje ? '<p>' + esc(n.mensaje) + '</p>' : '') + (n.resumen ? '<small>' + esc(n.resumen) + '</small>' : '') +
+      (n.version === E.version ? '<small class="ok">Es la que tienen tus jugadores</small>' : n.copia ? '<div class="fila"><button class="btn" type="button" data-volver="' + esc(n.version) + '">Volver a esta versión</button></div>' : '') + '</div>').join('')
       : '<p class="peque">Todavía no has publicado nada. Cuando lo hagas, cada versión aparecerá aquí con su mensaje.</p>';
   } catch (e) { $('#listaHistorial').textContent = e.message; }
 }
+
+$('#listaHistorial').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-volver]'); if (!b) return;
+  // dos pulsaciones: la primera pide confirmar
+  if (!b.dataset.seguro) { b.dataset.seguro = '1'; b.textContent = 'Pulsa otra vez para publicar la ' + b.dataset.volver + ' a todos'; setTimeout(() => { if (b.isConnected) { delete b.dataset.seguro; b.textContent = 'Volver a esta versión'; } }, 5000); return; }
+  accion('restaurar', { version: b.dataset.volver });
+});
+
+// ------------------------------------------------------------------ comunidad
+const COM = { cAviso: 'aviso', cServidor: 'servidor', cDiscord: 'discord', cWeb: 'web', cNormas: 'normas' };
+function cargarComunidad() {
+  for (const k in COM) $('#' + k).value = E.comunidad[COM[k]] || '';
+  $('#cMant').checked = !!E.comunidad.mantenimiento; $('#cWebhook').value = ''; comSucia = false;
+}
+function renderComunidad() {
+  $('#guardarComunidad').disabled = E.tarea.activa || !E.configurado;
+  if (!E.configurado) $('#estadoComunidad').textContent = 'Antes elige dónde se publica, en Ajustes.';
+  $('#webhookEstado').innerHTML = E.discordAviso ? '<span class="ok">Activado.</span> Cada versión nueva se anuncia en tu canal.' : 'Cada versión nueva se puede anunciar sola en un canal de tu Discord.';
+  $('#quitarWebhook').hidden = !E.discordAviso;
+}
+async function guardarComunidad(extra) {
+  const el = $('#estadoComunidad'), c = { mantenimiento: $('#cMant').checked }; el.textContent = '';
+  for (const k in COM) c[COM[k]] = $('#' + k).value;
+  const w = $('#cWebhook').value.trim(); if (w) c.webhook = w;
+  try { await libre(); E = await api('comunidad', Object.assign(c, extra)); cargarComunidad(); avisoLocal = null; resultado = null; render(); refrescar(); }
+  catch (e) { el.className = 'estadoGuardar mal'; el.textContent = e.message; }
+}
+$('#formComunidad').addEventListener('input', () => { comSucia = true; $('#estadoComunidad').textContent = ''; });
+$('#guardarComunidad').addEventListener('click', () => guardarComunidad({}));
+$('#quitarWebhook').addEventListener('click', () => guardarComunidad({ webhook: '' }));
 
 // ------------------------------------------------------------------ jugadores
 function renderJugadores() {
@@ -597,8 +626,12 @@ $('#probarConexion').addEventListener('click', async () => {
     if (!x.launcher) r.className = 'mal';
   } catch (e) { r.className = 'mal'; r.textContent = e.message; }
 });
+// la revision automatica de archivos dura poco: se espera en vez de dar error
+async function libre() {
+  for (let i = 0; i < 240 && E && E.tarea.activa && E.tarea.nombre === 'cambios'; i++) { await new Promise((s) => setTimeout(s, 500)); }
+}
 async function accion(ruta, cuerpo, aviso) {
-  try { const x = await api(ruta, cuerpo === undefined ? {} : cuerpo); if (x && x.modo) E = x; avisoLocal = null; resultado = null; tareaDescartada = 0; render(); refrescar(); }
+  try { if (!['abrir', 'servidor', 'probar'].includes(ruta)) await libre(); const x = await api(ruta, cuerpo === undefined ? {} : cuerpo); if (x && x.modo) E = x; avisoLocal = null; resultado = null; tareaDescartada = 0; render(); refrescar(); }
   catch (e) { mostrarError(e.message); }
 }
 function mostrarError(m) { avisoLocal = m; renderTarea(); }
@@ -612,6 +645,9 @@ function elegirModo(m) {
 function cargarAjustes(forzar) {
   if (ajustesCargados && !forzar) return;
   const a = E.ajustes;
+  if (![...$('#ramMB').options].some((o) => +o.value === a.ramMB)) $('#ramMB').add(new Option(a.ramMB / 1024 + ' GB', a.ramMB));
+  ['minecraft', 'neoforge', 'ramMB', 'copiasMax'].forEach((k) => { $('#' + k).value = a[k]; });
+  if (!perfilesCargados) { perfilesCargados = true; api('perfiles').then((x) => { $('#perfiles').hidden = !x.perfiles.length; $('#perfiles').innerHTML = '<option value="">Elegir un modpack de este PC</option>' + x.perfiles.map((p) => '<option value="' + esc(p.ruta) + '">' + esc(p.nombre) + '</option>').join(''); }).catch(() => {}); }
   $('#packDir').value = a.packDir; $('#freesmDir').value = a.freesmDir;
   $('#vpsHost').value = a.vpsHost; $('#vpsUser').value = a.vpsUser; $('#vpsPort').value = a.vpsPort;
   $('#remoteDir').value = a.remoteDir; $('#publicUrl').value = E.modo === 'vps' ? a.publicUrl : '';
@@ -629,14 +665,15 @@ function renderAjustes() {
   $('#bloqueClave').hidden = !k; $('#clavePublica').textContent = k || '';
   $('#reempaquetar').disabled = ocupado; $('#resubir').disabled = ocupado;
 }
-['packDir', 'freesmDir', 'vpsHost', 'vpsUser', 'vpsPort', 'remoteDir', 'publicUrl'].forEach((id) => $('#' + id).addEventListener('input', () => { ajustesSucios = true; $('#estadoGuardar').textContent = ''; }));
+['minecraft', 'neoforge', 'ramMB', 'copiasMax', 'packDir', 'freesmDir', 'vpsHost', 'vpsUser', 'vpsPort', 'remoteDir', 'publicUrl'].forEach((id) => $('#' + id).addEventListener('input', () => { ajustesSucios = true; $('#estadoGuardar').textContent = ''; }));
+$('#perfiles').addEventListener('change', (e) => { if (e.target.value) { $('#packDir').value = e.target.value; ajustesSucios = true; $('#estadoGuardar').textContent = 'Pulsa Guardar para usarlo.'; } e.target.value = ''; });
 $('#modoLocal').addEventListener('click', () => elegirModo('local'));
 $('#modoVps').addEventListener('click', () => elegirModo('vps'));
 function camposAjustes() {
-  return { packDir: $('#packDir').value, freesmDir: $('#freesmDir').value, vpsHost: $('#vpsHost').value, vpsUser: $('#vpsUser').value,
+  return { packDir: $('#packDir').value, freesmDir: $('#freesmDir').value, minecraft: $('#minecraft').value, neoforge: $('#neoforge').value, ramMB: $('#ramMB').value, copiasMax: $('#copiasMax').value, vpsHost: $('#vpsHost').value, vpsUser: $('#vpsUser').value,
            vpsPort: $('#vpsPort').value, remoteDir: $('#remoteDir').value, publicUrl: $('#publicUrl').value };
 }
-function soloGenerales() { const c = camposAjustes(); return { packDir: c.packDir, freesmDir: c.freesmDir }; }
+function soloGenerales() { const c = camposAjustes(); for (const k of ['vpsHost', 'vpsUser', 'vpsPort', 'remoteDir', 'publicUrl']) delete c[k]; return c; }
 $('#guardar').addEventListener('click', async () => {
   const el = $('#estadoGuardar'); el.className = 'estadoGuardar'; el.textContent = '';
   try {

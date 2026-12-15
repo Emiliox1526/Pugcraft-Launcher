@@ -35,33 +35,29 @@ $Mc            = Join-Path (Join-Path (Join-Path $FreesmDir 'instances') 'Spiced
 New-Item -ItemType Directory -Force -Path $EstadoDir | Out-Null
 
 # ------------------------------------------------------------------ configuracion del jugador
+$script:RamTotalMB = 0
+try { $script:RamTotalMB = [int]((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1MB) } catch { }
+
+# La memoria que recomienda el administrador, sin pasar de la mitad de la del PC.
+function Get-RamSugerida {
+    $r = 6144
+    if ($script:Comunidad -and [int]$script:Comunidad.ramMB -ge 2048) { $r = [int]$script:Comunidad.ramMB }
+    if ($script:RamTotalMB -gt 0) { $r = [math]::Min($r, [math]::Max(4096, [int][math]::Floor($script:RamTotalMB / 2048 + 0.3) * 1024)) }
+    $r
+}
 function Get-Cfg {
     $c = Read-JsonSafe $ConfigPath
-    $r = [ordered]@{ nombre = ''; tipo = 'offline'; ramMB = 6144; acceso = $false }
+    $r = [ordered]@{ nombre = ''; tipo = 'offline'; ramMB = (Get-RamSugerida); acceso = $false; entrar = $true }
     if ($c) { foreach ($k in @($r.Keys)) { if ($c.PSObject.Properties.Name -contains $k) { $r[$k] = $c.$k } } }
     [pscustomobject]$r
 }
 function Save-Cfg($c) { Write-JsonAtomic $ConfigPath $c }
 
 # ------------------------------------------------------------------ datos del servidor (en segundo plano)
-$script:Tareas = @{ pack = $null; log = $null }
+$script:Tareas = @{ pack = $null; log = $null; com = $null }
+$ComunidadPath = Join-Path $EstadoDir 'comunidad.json'
+$script:Comunidad = Read-JsonSafe $ComunidadPath
 $script:Remoto = $null; $script:Novedades = @(); $script:ServidorOk = $null; $script:RemotoT0 = [datetime]::MinValue
-
-function ConvertFrom-Changelog([string]$txt) {
-    $out = New-Object System.Collections.ArrayList
-    $cur = $null
-    foreach ($l in ($txt -split "`r?`n")) {
-        if ($l -match '^==\s+(\S+)\s+\((.+)\)\s*$') {
-            if ($cur) { [void]$out.Add($cur) }
-            $cur = @{ version = $Matches[1]; fecha = $Matches[2]; mensaje = ''; resumen = '' }
-        } elseif ($cur -and $l.Trim() -ne '') {
-            if ($l -match '^\+\d+ archivos') { $cur.resumen = $l.Trim() }
-            else { $cur.mensaje = (($cur.mensaje + "`n" + $l.Trim()).Trim()) }
-        }
-    }
-    if ($cur) { [void]$out.Add($cur) }
-    @($out | Select-Object -First 15)
-}
 
 function Start-Descarga([string]$ruta) {
     $wc = New-Object System.Net.WebClient
@@ -71,7 +67,7 @@ function Start-Descarga([string]$ruta) {
 }
 
 function Update-Remoto {
-    foreach ($k in @('pack', 'log')) {
+    foreach ($k in @('pack', 'log', 'com')) {
         $t = $script:Tareas[$k]
         if ($t -and $t.IsCompleted) {
             $ok = (-not $t.IsFaulted) -and (-not $t.IsCanceled)
@@ -83,25 +79,23 @@ function Update-Remoto {
                     if ($txt -match '(?m)^version\s*=\s*"([^"]+)"') { $r.version = $Matches[1] }
                     $script:Remoto = $r
                 }
-            } elseif ($ok) { $script:Novedades = ConvertFrom-Changelog ([string]$t.Result) }
+            } elseif ($ok -and $k -eq 'log') { $script:Novedades = ConvertFrom-Changelog ([string]$t.Result) 15 }
+            elseif ($ok) {
+                try { $script:Comunidad = [string]$t.Result | ConvertFrom-Json; Write-JsonAtomic $ComunidadPath $script:Comunidad } catch { }
+            }
             $script:Tareas[$k] = $null
         }
     }
-    $libre = (-not $script:Tareas.pack) -and (-not $script:Tareas.log)
+    $libre = (-not $script:Tareas.pack) -and (-not $script:Tareas.log) -and (-not $script:Tareas.com)
     $cada = if ($script:ServidorOk -eq $false) { 15 } else { 60 }
     if ($libre -and (((Get-Date) - $script:RemotoT0).TotalSeconds -gt $cada)) {
         $script:RemotoT0 = Get-Date
-        try { $script:Tareas.pack = Start-Descarga 'pack.toml'; $script:Tareas.log = Start-Descarga 'changelog.txt' }
+        try { $script:Tareas.pack = Start-Descarga 'pack.toml'; $script:Tareas.log = Start-Descarga 'changelog.txt'; $script:Tareas.com = Start-Descarga 'comunidad.json' }
         catch { $script:ServidorOk = $false }
     }
 }
 
 # ------------------------------------------------------------------ procesos
-function Test-Vivo($id) {
-    if (-not $id) { return $false }
-    [bool](Get-Process -Id ([int]$id) -ErrorAction SilentlyContinue)
-}
-
 function Test-Freesm {
     if ($Prueba) { return $true }
     $exe = (Join-Path $FreesmDir 'freesmlauncher.exe')
@@ -121,6 +115,8 @@ function Start-Trabajo([bool]$reparar, [bool]$sinActualizar) {
     $cfg = Get-Cfg
     $opc = if ($IsWin) { '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden' } else { '-NoProfile' }
     $a = "$opc -File `"$App$([System.IO.Path]::DirectorySeparatorChar)trabajador.ps1`" -Servidor `"$Servidor`" -Datos `"$Datos`" -Nombre `"$($cfg.nombre)`" -Tipo $($cfg.tipo) -RamMB $($cfg.ramMB)"
+    $dirJuego = [string](Get-Com 'servidor')
+    if ($cfg.entrar -and (Test-DirJuego $dirJuego)) { $a += " -Entrar `"$dirJuego`"" }
     if ($reparar) { $a += ' -Reparar' }
     if ($sinActualizar) { $a += ' -SinActualizar' }
     if ($Prueba) { $a += ' -Prueba' }
@@ -130,6 +126,45 @@ function Start-Trabajo([bool]$reparar, [bool]$sinActualizar) {
     $sp = @{ FilePath = $PSExe; ArgumentList = $a; PassThru = $true }
     if ($IsWin) { $sp.WindowStyle = 'Hidden' }
     [void](Start-Process @sp)
+}
+
+# ------------------------------------------------------------------ comunidad e informe
+function Get-Com([string]$k) { if ($script:Comunidad) { $script:Comunidad.$k } }
+
+function Get-ComunidadUi {
+    $dir = [string](Get-Com 'servidor')
+    @{
+        servidor = $dir; estado = (Get-ServidorJuego $dir)
+        aviso = [string](Get-Com 'aviso'); mantenimiento = [bool](Get-Com 'mantenimiento'); normas = [string](Get-Com 'normas')
+        discord = ([string](Get-Com 'discord') -match '^https://'); web = ([string](Get-Com 'web') -match '^https?://')
+    }
+}
+
+# Junta en un texto lo necesario para ayudar a un jugador, sin su usuario de Windows ni la direccion secreta.
+function New-Informe {
+    $cfg = Get-Cfg; $ins = Read-JsonSafe $InstaladoPath
+    $b = New-Object System.Collections.Generic.List[string]
+    $b.Add("INFORME DE SPICED CIDER  $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+    $b.Add("Jugador: $($cfg.nombre) ($($cfg.tipo))   Memoria: $($cfg.ramMB) MB de $($script:RamTotalMB) MB")
+    $b.Add("Windows: $([Environment]::OSVersion.VersionString)   Modpack instalado: $(if ($ins) { $ins.version } else { 'ninguno' })   Publicado: $(if ($script:Remoto) { $script:Remoto.version } else { 'sin conexion' })")
+    $fallo = Get-ChildItem -LiteralPath (Join-Path $Mc 'crash-reports') -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $partes = @(, @('Launcher', (Join-Path $Datos 'registro.txt'), 60, $false))
+    if ($fallo) { $partes += , @("Ultimo cierre inesperado ($($fallo.Name))", $fallo.FullName, 120, $true) }
+    $partes += , @('Minecraft', (Join-Path $Mc 'logs\latest.log'), 200, $false)
+    foreach ($p in $partes) {
+        $b.Add(''); $b.Add("===== $($p[0])")
+        if (-not (Test-Path -LiteralPath $p[1])) { $b.Add('(no hay registro)'); continue }
+        $l = if ($p[3]) { @(Get-Content -LiteralPath $p[1] -TotalCount $p[2] -Encoding UTF8) } else { @(Get-Content -LiteralPath $p[1] -Tail $p[2] -Encoding UTF8) }
+        foreach ($x in $l) { $b.Add([string]$x) }
+    }
+    $t = ($b -join "`r`n").Replace($Servidor, '<servidor>')
+    foreach ($par in @(@($env:USERPROFILE, '<carpeta de usuario>'), @($env:USERNAME, '<usuario>'))) {
+        if ($par[0]) { $t = [regex]::Replace($t, [regex]::Escape($par[0]).Replace('\\', '[\\/]+'), $par[1], 'IgnoreCase') }
+    }
+    $t = [regex]::Replace($t, '(?i)(access_?token["'':=,\s]+)[^\s,"'']+', '$1<oculto>')
+    $f = Join-Path $Datos 'informe.txt'
+    [System.IO.File]::WriteAllText($f, $t, (New-Object System.Text.UTF8Encoding $true))
+    $f
 }
 
 # ------------------------------------------------------------------ estado para la ventana
@@ -153,6 +188,7 @@ function Get-EstadoUi {
         primeraVez = (([string]$cfg.nombre -eq '') -and ([string]$cfg.tipo -eq 'offline'))
         instalado = [bool]$ins; versionLocal = $vl; versionRemota = $vr
         servidorOk = $script:ServidorOk; novedades = @($script:Novedades)
+        entrar = [bool]$cfg.entrar; ramTotalMB = $script:RamTotalMB; ramSugerida = (Get-RamSugerida); comunidad = (Get-ComunidadUi)
         premiumListo = (Test-Path -LiteralPath (Join-Path $FreesmDir 'freesmlauncher.exe'))
     }
 }
@@ -168,6 +204,7 @@ function Set-Config($c) {
     $ram = if ($c.ramMB) { [int]$c.ramMB } else { [int]$cfg.ramMB }
     if ($ram -lt 2048 -or $ram -gt 32768) { throw 'Memoria no valida.' }
     $cfg.nombre = $nombre; $cfg.tipo = $tipo; $cfg.ramMB = $ram
+    if ($null -ne $c.entrar) { $cfg.entrar = [bool]$c.entrar }
     Save-Cfg $cfg
 }
 
@@ -185,11 +222,13 @@ $Api = {
             if ($t -and $t.fase -eq 'jugando' -and (Test-Freesm)) { return (Get-EstadoUi) }
             $cfg = Get-Cfg
             if ($cfg.tipo -eq 'offline' -and $cfg.nombre -notmatch '^[A-Za-z0-9_]{3,16}$') { throw 'Escribe tu nombre de jugador antes de jugar.' }
+            if (Get-Com 'mantenimiento') { throw 'El servidor está en mantenimiento. Vuelve a intentarlo más tarde.' }
             $sin = [bool]($cuerpo -and $cuerpo.sinActualizar)
             Start-Trabajo $false $sin
             return (Get-EstadoUi)
         }
         'reparar' {
+            if (Get-Com 'mantenimiento') { throw 'El servidor está en mantenimiento. Vuelve a intentarlo más tarde.' }
             $t = Read-JsonSafe $TrabajoPath
             if ($t -and $t.fase -eq 'preparando' -and (Test-Vivo $t.pid)) { return (Get-EstadoUi) }
             Start-Trabajo $true $false
@@ -203,6 +242,10 @@ $Api = {
         }
         'carpeta' {
             $d = if (Test-Path -LiteralPath $Mc) { $Mc } else { $Datos }
+            if ($cuerpo -and $cuerpo.que -eq 'capturas') {
+                $d = Join-Path $Mc 'screenshots'
+                if (-not (Test-Path -LiteralPath $d)) { throw 'Todavía no tienes capturas. En el juego se hacen con F2.' }
+            }
             if ($IsWin) { Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$d`"" }
             return @{ ok = $true }
         }
@@ -211,6 +254,19 @@ $Api = {
             if (-not (Test-Path -LiteralPath $exe)) { throw 'Primero pulsa Jugar una vez para instalar el motor del juego.' }
             [void](Start-Process -FilePath $exe -ArgumentList "-d `"$FreesmDir`"" -WorkingDirectory $FreesmDir -PassThru)
             return @{ ok = $true }
+        }
+        'enlace' {
+            $k = [string]$cuerpo.que
+            if (@('discord', 'web') -notcontains $k) { throw 'Enlace desconocido.' }
+            $u = [string](Get-Com $k)
+            if ($u -notmatch '^https?://[^\s"]+$') { throw 'Ese enlace no está disponible.' }
+            if ($IsWin -and -not $Prueba) { Start-Process $u }
+            return @{ ok = $true }
+        }
+        'informe' {
+            $f = New-Informe
+            if ($IsWin -and -not $Prueba) { Start-Process -FilePath 'explorer.exe' -ArgumentList "/select,`"$f`"" }
+            return @{ ok = $true; ruta = $f }
         }
         'salir' { $script:CiderStop = $true; return @{ ok = $true } }
         default { throw "Ruta desconocida: $ruta" }
@@ -243,7 +299,7 @@ $srv = New-CiderListener $PuertoBase
 $url = "http://127.0.0.1:$($srv.Port)/"
 if ($SinVentana) { Write-Host "URL=$url TOKEN=$token" }
 $ventana = $null; $inicio = Get-Date
-if (-not $SinVentana) { $ventana = Open-Ventana $url 1000 660 (Join-Path $Datos 'ventana') }
+if (-not $SinVentana) { $ventana = Open-Ventana $url 1080 700 (Join-Path $Datos 'ventana') }
 
 $tick = {
     if ($SinVentana) { return }

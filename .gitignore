@@ -6,21 +6,16 @@
 !/.github/
 !/README.md
 !/CHANGELOG.md
-!/TERCEROS.md
-!/GUIA-ADMIN.md
-!/GUIA-JUGADORES.md
-!/SERVIDOR-LOCAL.bat
-!/pruebas/
+!/Administrador.bat
+!/docs/
+!/launcher/
 !/vps/
 !/admin/
 /admin/*
-!/admin/ADMIN.bat
-!/admin/ADMIN-CONSOLA.bat
 !/admin/admin.ps1
-!/admin/serve.ps1
+!/admin/panel.ps1
+!/admin/panel.html
 !/admin/origenes.json
-!/admin/panel/
-!/admin/jugadores/
 # nunca, aunque aparezcan dentro de una carpeta permitida
 servidor.json
 accounts.json

@@ -1,4 +1,4 @@
-# Crea en dist\ los dos .zip de una version. Solo entra lo que esta en git.
+﻿# Crea en dist\ los dos .zip de una version. Solo entra lo que esta en git.
 #   powershell -ExecutionPolicy Bypass -File .github\empaquetar.ps1 -Version 1.0.0
 param([Parameter(Mandatory = $true)][string]$Version)
 $ErrorActionPreference = 'Stop'
@@ -23,10 +23,10 @@ function Copy-Lista($lista, [string]$quitar, [string]$destino) {
 }
 
 $admin = Join-Path $stage 'Spiced-Cider-Admin'
-Copy-Lista ($archivos | Where-Object { $_ -notmatch '^(\.|pruebas/)' }) '' $admin
+Copy-Lista ($archivos | Where-Object { $_ -notmatch '^(\.|docs/.*\.png)' }) '' $admin
 $jug = Join-Path $stage 'Spiced-Cider-Jugadores'
-Copy-Lista ($archivos | Where-Object { $_ -like 'admin/jugadores/*' }) 'admin/jugadores/' $jug
-Copy-Item -LiteralPath (Join-Path $Raiz 'GUIA-JUGADORES.md') -Destination (Join-Path $jug 'LEEME.txt')
+Copy-Lista ($archivos | Where-Object { $_ -like 'launcher/*' }) 'launcher/' $jug
+Copy-Item -LiteralPath (Join-Path $Raiz 'docs\jugadores.md') -Destination (Join-Path $jug 'LEEME.txt')
 foreach ($d in $admin, $jug) {
     [System.IO.File]::WriteAllText((Join-Path $d 'VERSION.txt'), $Version)
     Compress-Archive -Path $d -DestinationPath (Join-Path $Dist "$(Split-Path -Leaf $d)-$Version.zip")
