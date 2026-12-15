@@ -277,7 +277,8 @@ function New-ZipDesdeLista([string]$zipPath, [string]$baseDir, $rels) {
 
 function Get-RelFiles([string]$dir) {
     $root = (Resolve-Path -LiteralPath $dir).ProviderPath.TrimEnd('\', '/')
-    @(Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($root.Length + 1) })
+    # GetFiles conserva la ruta tal cual; Get-ChildItem expande las cortas (C:\Users\NOMBRE~1) y cambia el largo
+    @([System.IO.Directory]::GetFiles($root, '*', 'AllDirectories') | ForEach-Object { $_.Substring($root.Length + 1) })
 }
 
 # Descarga una herramienta desde su pagina oficial (origenes.json) y comprueba su SHA-256.
