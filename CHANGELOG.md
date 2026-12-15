@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.1.1
+
+- El resumen de mods también reconoce los que se publicaron antes de la 1.1.0.
+- Todas las novedades de la 1.1.0 están en la [lista de cambios](https://github.com/Emiliox1526/Pugcraft-Launcher/blob/main/CHANGELOG.md).
+
 ## 1.1.0
 
 **Jugadores**

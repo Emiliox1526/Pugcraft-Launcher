@@ -571,7 +571,7 @@ function Read-ModJar([string]$path) {
 }
 
 # Compara los mods publicados con los de ahora usando su nombre real. Tambien avisa de los repetidos.
-function Get-ModsDiff([string]$root, $cur) {
+function Get-ModsDiff([string]$root, $cur, [string]$publicado = '') {
     $pub = Read-Db $PubDb
     $cache = @{}
     if (Test-Path -LiteralPath $ModsDb) { foreach ($m in (Get-Content -LiteralPath $ModsDb -Raw -Encoding UTF8 | ConvertFrom-Json)) { $cache[$m.h] = $m } }
@@ -591,9 +591,12 @@ function Get-ModsDiff([string]$root, $cur) {
     }
     foreach ($e in $pub.Values) {
         $uso[$e.h] = $true
-        # tras volver a una version anterior, sus mods se leen de la copia guardada
-        if ((& $esMod $e.p) -and -not $cache.ContainsKey($e.h) -and [System.IO.File]::Exists((Get-ObjetoPath $e.h))) {
-            $r = Read-ModJar (Get-ObjetoPath $e.h)
+        # los mods que ya no estan en tu carpeta se leen de la copia guardada o de lo publicado en este PC
+        if (-not (& $esMod $e.p) -or $cache.ContainsKey($e.h)) { continue }
+        $f = Get-ObjetoPath $e.h
+        if (-not [System.IO.File]::Exists($f) -and $publicado) { $f = [System.IO.Path]::Combine($publicado, $e.p) }
+        if ([System.IO.File]::Exists($f)) {
+            $r = Read-ModJar $f
             $cache[$e.h] = [pscustomobject]@{ h = $e.h; id = $r.id; n = $r.n; v = $r.v }
         }
     }
@@ -761,7 +764,7 @@ function Get-CambiosResumen($cfg, $scan, $cur, $diff) {
         fecha = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); version = $cfg.Version; siguiente = (Step-Version $cfg.Version)
         total = $diff.Changed.Count; bytes = $bytes; cambiados = $lista
         totalBorrados = $diff.Removed.Count; borrados = @($diff.Removed | Select-Object -First 400)
-        archivosModpack = $scan.Files.Count; mods = (Get-ModsDiff $scan.Root $cur)
+        archivosModpack = $scan.Files.Count; mods = (Get-ModsDiff $scan.Root $cur $(if ($cfg.Mode -eq 'local') { $cfg.LocalDir }))
     }
 }
 
