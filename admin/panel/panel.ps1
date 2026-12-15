@@ -1,0 +1,403 @@
+﻿# panel.ps1 - ventana de administrador de Spiced Cider.
+# Abre una ventana con botones (Publicar, Historial, Jugadores, Ajustes). El trabajo pesado
+# lo hace admin.ps1 en segundo plano; esta ventana solo lo lanza y muestra el avance.
+# Compatible con Windows PowerShell 5.1.
+param(
+    [switch]$SinVentana,
+    [int]$PuertoBase = 47900
+)
+$ErrorActionPreference = 'Stop'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+$Panel = $PSScriptRoot
+$Tool  = Split-Path -Parent $Panel
+$IsWin = ($env:OS -eq 'Windows_NT')
+$PSExe = (Get-Process -Id $PID).Path
+$Utf8  = New-Object System.Text.UTF8Encoding $false
+. ([System.IO.Path]::Combine($Tool, 'jugadores', 'app', 'servidor.ps1'))
+
+$AdminPs1  = Join-Path $Tool 'admin.ps1'
+$CfgPath   = Join-Path $Tool 'admin-config.json'
+$Estado    = Join-Path $Tool 'estado'
+$TareaPath = Join-Path $Estado 'tarea.json'
+$TareaLog  = Join-Path $Estado 'tarea.log'
+$TareaErr  = Join-Path $Estado 'tarea-error.txt'
+$CambiosPath = Join-Path $Estado 'cambios.json'
+$LogPath   = Join-Path $Estado 'changelog.txt'
+$LauDb     = Join-Path $Estado 'launcher-publicado.json'
+$ServePid  = Join-Path $Estado 'serve.pid'
+New-Item -ItemType Directory -Force -Path $Estado | Out-Null
+
+$script:ArrancadoEn = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+$script:TareaPid = 0
+$script:PruebaPid = 0
+$script:Latido = Get-Date
+
+# ------------------------------------------------------------------ configuracion
+function Get-AdminCfg {
+    $appdata = if ($env:APPDATA) { $env:APPDATA } else { $HOME }
+    $d = [ordered]@{
+        PackDir = (Join-Path $appdata 'ModrinthApp\profiles\Spiced Cider (1)'); PackName = 'Spiced Cider'; Mode = 'local'
+        LocalDir = ''; Version = '1.0.0'; VpsHost = ''; VpsUser = 'cider'; VpsPort = 22; RemoteDir = ''; PublicUrl = ''
+        KeyFile = (Join-Path $HOME '.ssh\cider_admin'); FreesmDir = (Join-Path $Tool 'FreesmLauncher')
+    }
+    $c = Read-JsonSafe $CfgPath
+    if ($c) {
+        foreach ($k in @($d.Keys)) {
+            if (($c.PSObject.Properties.Name -contains $k) -and $null -ne $c.$k -and "$($c.$k)" -ne '') { $d[$k] = $c.$k }
+        }
+    }
+    [pscustomobject]$d
+}
+
+function Save-AdminCfg([hashtable]$cambios) {
+    $raw = Read-JsonSafe $CfgPath
+    if (-not $raw) { $raw = [pscustomobject](Get-AdminCfg) }
+    foreach ($k in $cambios.Keys) { $raw | Add-Member -NotePropertyName $k -NotePropertyValue $cambios[$k] -Force }
+    [System.IO.File]::WriteAllText($CfgPath, ((ConvertTo-Json -InputObject $raw -Depth 6).Replace("`r`n", "`n")), $Utf8)
+}
+
+function Test-Vivo($id) {
+    if (-not $id) { return $false }
+    [bool](Get-Process -Id ([int]$id) -ErrorAction SilentlyContinue)
+}
+
+function Test-Puerto([int]$puerto) {
+    $c = New-Object System.Net.Sockets.TcpClient
+    try {
+        $ar = $c.BeginConnect('127.0.0.1', $puerto, $null, $null)
+        return ($ar.AsyncWaitHandle.WaitOne(300) -and $c.Connected)
+    } catch { return $false } finally { try { $c.Close() } catch { } }
+}
+
+function Get-PuertoLocal($cfg) {
+    if ([string]$cfg.PublicUrl -match '^http://127\.0\.0\.1:(\d+)(/|$)') { return [int]$Matches[1] }
+    0
+}
+
+function Get-DatosPrueba {
+    if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'SpicedCiderPrueba' } else { Join-Path $Estado 'prueba-jugador' }
+}
+
+function Get-ZipPath($cfg) { Join-Path $Tool "$($cfg.PackName) - jugadores.zip" }
+
+# ------------------------------------------------------------------ tareas (admin.ps1 en segundo plano)
+function Get-TareaUi {
+    $r = [ordered]@{ nombre = ''; activa = $false; texto = ''; pct = -1; error = ''; t = 0; reciente = $false; log = @() }
+    $t = Read-JsonSafe $TareaPath
+    if ($t) {
+        if ($t.activa) {
+            $id = if ($script:TareaPid) { $script:TareaPid } else { [int]$t.pid }
+            if (-not (Test-Vivo $id)) {
+                Start-Sleep -Milliseconds 200
+                $t2 = Read-JsonSafe $TareaPath
+                if ($t2 -and -not $t2.activa) { $t = $t2 }
+                else {
+                    $detalle = ''
+                    if (Test-Path -LiteralPath $TareaErr) {
+                        $detalle = ([System.IO.File]::ReadAllText($TareaErr, $Utf8)).Trim()
+                        if ($detalle.Length -gt 400) { $detalle = $detalle.Substring(0, 400) }
+                    }
+                    $msg = 'El proceso se detuvo antes de terminar.'
+                    if ($detalle) { $msg += ' ' + $detalle }
+                    Write-JsonAtomic $TareaPath ([ordered]@{ nombre = [string]$t.nombre; activa = $false; texto = 'Algo salió mal'; pct = -1
+                        error = $msg; pid = 0; t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() })
+                    $t = Read-JsonSafe $TareaPath
+                }
+            }
+        }
+        $r.nombre = [string]$t.nombre; $r.activa = [bool]$t.activa; $r.texto = [string]$t.texto; $r.pct = $t.pct
+        $r.error = [string]$t.error; $r.t = [int64]$t.t; $r.reciente = ([int64]$t.t -ge $script:ArrancadoEn)
+        if (Test-Path -LiteralPath $TareaLog) {
+            try {
+                $lineas = @([System.IO.File]::ReadAllLines($TareaLog, $Utf8))
+                $r.log = @($lineas | Select-Object -Last 16)
+            } catch { }
+        }
+    }
+    $r
+}
+
+function Start-Admin([string]$cmd, [string]$extra = '') {
+    $t = Get-TareaUi
+    if ($t.activa) { throw 'Ya hay una tarea en marcha. Espera a que termine.' }
+    foreach ($f in $TareaLog, $TareaErr) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } }
+    Write-JsonAtomic $TareaPath ([ordered]@{ nombre = $cmd; activa = $true; texto = 'Empezando'; pct = -1; error = ''; pid = 0
+        t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() })
+    $opc = if ($IsWin) { '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden' } else { '-NoProfile' }
+    $a = "$opc -File `"$AdminPs1`" $cmd -Auto -Tarea $extra"
+    $sp = @{ FilePath = $PSExe; ArgumentList = $a; PassThru = $true; RedirectStandardError = $TareaErr }
+    if ($IsWin) { $sp.WindowStyle = 'Hidden' }
+    $p = Start-Process @sp
+    $script:TareaPid = $p.Id
+}
+
+# ------------------------------------------------------------------ servidor local de pruebas
+function Start-ServidorLocal {
+    $cfg = Get-AdminCfg
+    $puerto = Get-PuertoLocal $cfg
+    if ($puerto -le 0) { throw 'El modo de prueba no está activado. Actívalo en Ajustes.' }
+    if (Test-Puerto $puerto) { return }
+    $opc = if ($IsWin) { '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden' } else { '-NoProfile' }
+    $sp = @{ FilePath = $PSExe; ArgumentList = "$opc -File `"$(Join-Path $Tool 'serve.ps1')`" -Port $puerto"; PassThru = $true }
+    if ($IsWin) { $sp.WindowStyle = 'Hidden' }
+    $p = Start-Process @sp
+    [System.IO.File]::WriteAllText($ServePid, [string]$p.Id, $Utf8)
+    for ($i = 0; $i -lt 20; $i++) { if (Test-Puerto $puerto) { return }; Start-Sleep -Milliseconds 250 }
+    throw 'No se pudo encender el servidor de prueba. Puede que otro programa use el puerto.'
+}
+
+function Get-ServePid {
+    if (-not (Test-Path -LiteralPath $ServePid)) { return 0 }
+    try { return [int]([System.IO.File]::ReadAllText($ServePid).Trim()) } catch { return 0 }
+}
+
+function Stop-ServidorLocal {
+    $id = Get-ServePid
+    if ($id -and (Test-Vivo $id)) {
+        if ($IsWin) { & taskkill.exe /PID $id /T /F 2>&1 | Out-Null } else { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+        $puerto = Get-PuertoLocal (Get-AdminCfg)
+        for ($i = 0; $i -lt 16 -and $puerto -gt 0 -and (Test-Puerto $puerto); $i++) { Start-Sleep -Milliseconds 250 }
+    }
+    Remove-Item -LiteralPath $ServePid -Force -ErrorAction SilentlyContinue
+}
+
+# ------------------------------------------------------------------ historial
+function ConvertFrom-Changelog([string]$txt) {
+    $out = New-Object System.Collections.ArrayList
+    $cur = $null
+    foreach ($l in ($txt -split "`r?`n")) {
+        if ($l -match '^==\s+(\S+)\s+\((.+)\)\s*$') {
+            if ($cur) { [void]$out.Add($cur) }
+            $cur = @{ version = $Matches[1]; fecha = $Matches[2]; mensaje = ''; resumen = '' }
+        } elseif ($cur -and $l.Trim() -ne '') {
+            if ($l -match '^\+\d+ archivos') { $cur.resumen = $l.Trim() }
+            else { $cur.mensaje = (($cur.mensaje + "`n" + $l.Trim()).Trim()) }
+        }
+    }
+    if ($cur) { [void]$out.Add($cur) }
+    @($out | Select-Object -First 100)
+}
+
+function Get-Historial {
+    if (-not (Test-Path -LiteralPath $LogPath)) { return @() }
+    ConvertFrom-Changelog ([System.IO.File]::ReadAllText($LogPath, $Utf8))
+}
+
+# ------------------------------------------------------------------ estado para la ventana
+function Get-CambiosResumen {
+    $c = Read-JsonSafe $CambiosPath
+    if (-not $c) { return $null }
+    @{ fecha = [string]$c.fecha; version = [string]$c.version; siguiente = [string]$c.siguiente; total = [int]$c.total
+       bytes = [int64]$c.bytes; totalBorrados = [int]$c.totalBorrados; archivosModpack = [int]$c.archivosModpack }
+}
+
+function Get-EstadoUi {
+    $cfg = Get-AdminCfg
+    $local = ($cfg.Mode -eq 'local')
+    $configurado = if ($local) { [bool]($cfg.LocalDir -and $cfg.PublicUrl) } else { [bool]($cfg.VpsHost -and $cfg.RemoteDir -and $cfg.PublicUrl) }
+    $puerto = if ($local) { Get-PuertoLocal $cfg } else { 0 }
+    $servidor = @{ activo = $false; propio = $false; puerto = $puerto }
+    if ($local -and $puerto -gt 0) {
+        $servidor.activo = (Test-Puerto $puerto)
+        $sp = Get-ServePid; $servidor.propio = ($servidor.activo -and $sp -gt 0 -and (Test-Vivo $sp))
+    }
+    $zip = Get-ZipPath $cfg
+    $zipInfo = @{ existe = $false; ruta = $zip; kb = 0; fecha = '' }
+    if (Test-Path -LiteralPath $zip) {
+        $f = Get-Item -LiteralPath $zip
+        $zipInfo = @{ existe = $true; ruta = $zip; kb = [math]::Round($f.Length / 1KB); fecha = $f.LastWriteTime.ToString('yyyy-MM-dd HH:mm') }
+    }
+    $lau = @{ publicado = (Test-Path -LiteralPath $LauDb); fecha = '' }
+    if ($lau.publicado) { $lau.fecha = (Get-Item -LiteralPath $LauDb).LastWriteTime.ToString('yyyy-MM-dd HH:mm') }
+    $pub = ''
+    $pk = [string]$cfg.KeyFile + '.pub'
+    if (Test-Path -LiteralPath $pk) { try { $pub = ([System.IO.File]::ReadAllText($pk)).Trim() } catch { } }
+    $prueba = $false
+    if ($script:PruebaPid -and (Test-Vivo $script:PruebaPid)) { $prueba = $true }
+    @{
+        modo = [string]$cfg.Mode; configurado = $configurado; version = [string]$cfg.Version; nombre = [string]$cfg.PackName
+        packDir = [string]$cfg.PackDir; packOk = (Test-Path -LiteralPath ([string]$cfg.PackDir))
+        publicUrl = [string]$cfg.PublicUrl
+        ajustes = @{ packDir = [string]$cfg.PackDir; vpsHost = [string]$cfg.VpsHost; vpsUser = [string]$cfg.VpsUser; vpsPort = [int]$cfg.VpsPort
+                     remoteDir = [string]$cfg.RemoteDir; publicUrl = [string]$cfg.PublicUrl; freesmDir = [string]$cfg.FreesmDir }
+        freesmOk = (Test-Path -LiteralPath (Join-Path ([string]$cfg.FreesmDir) 'freesmlauncher.exe'))
+        claveExiste = (Test-Path -LiteralPath ([string]$cfg.KeyFile)); clavePublica = $pub
+        servidor = $servidor; zip = $zipInfo; launcher = $lau; pruebaAbierta = $prueba
+        tarea = (Get-TareaUi); cambios = (Get-CambiosResumen)
+    }
+}
+
+function Set-Ajustes($c) {
+    $nuevo = @{}
+    if ($null -ne $c.packDir) {
+        $p = ([string]$c.packDir).Trim().Trim('"')
+        if (-not $p) { throw 'Indica la carpeta del modpack.' }
+        $nuevo.PackDir = $p
+    }
+    if ($null -ne $c.freesmDir) { $nuevo.FreesmDir = ([string]$c.freesmDir).Trim().Trim('"') }
+    foreach ($par in @(@('vpsHost', 'VpsHost'), @('vpsUser', 'VpsUser'), @('remoteDir', 'RemoteDir'))) {
+        if ($null -ne $c.($par[0])) { $nuevo[$par[1]] = ([string]$c.($par[0])).Trim() }
+    }
+    if ($null -ne $c.publicUrl) {
+        $u = ([string]$c.publicUrl).Trim().TrimEnd('/')
+        if ($u -and $u -notmatch '^https?://[^\s]+$') { throw 'La dirección pública debe empezar por http:// o https://' }
+        $nuevo.PublicUrl = $u
+    }
+    if ($null -ne $c.vpsPort) {
+        $n = 0
+        if (-not [int]::TryParse([string]$c.vpsPort, [ref]$n) -or $n -lt 1 -or $n -gt 65535) { throw 'El puerto SSH debe ser un número entre 1 y 65535.' }
+        $nuevo.VpsPort = $n
+    }
+    if ($nuevo.ContainsKey('VpsHost') -and $nuevo.VpsHost -notmatch '^[A-Za-z0-9.\-:\[\]]*$') { throw 'La IP o el dominio del VPS no es válido.' }
+    if ($nuevo.ContainsKey('VpsUser') -and $nuevo.VpsUser -notmatch '^[A-Za-z0-9_.\-]*$') { throw 'El usuario del VPS no es válido.' }
+    if ($nuevo.ContainsKey('RemoteDir') -and $nuevo.RemoteDir -notmatch '^[A-Za-z0-9_./\-]*$') { throw 'La carpeta remota solo puede tener letras, números y / . _ -' }
+    Save-AdminCfg $nuevo
+}
+
+function Test-Conexion {
+    $cfg = Get-AdminCfg
+    $url = ([string]$cfg.PublicUrl).TrimEnd('/')
+    if (-not $url) { throw 'Falta la dirección pública del servidor.' }
+    $r = @{ ok = $false; version = ''; launcher = $false; ms = 0; error = '' }
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    try {
+        $wc = New-Object System.Net.WebClient
+        $wc.Encoding = $Utf8
+        $txt = $wc.DownloadString("$url/pack.toml?_=$([DateTime]::UtcNow.Ticks)")
+        if ($txt -match '(?m)^version\s*=\s*"([^"]+)"') { $r.version = $Matches[1] }
+        $r.ok = $true
+    } catch { $r.error = 'No se pudo leer ' + $url + '/pack.toml. ' + $_.Exception.Message }
+    if ($r.ok) {
+        try { [void]$wc.DownloadString("$url/launcher/herramientas.json?_=$([DateTime]::UtcNow.Ticks)"); $r.launcher = $true } catch { }
+    }
+    $r.ms = [int]$sw.ElapsedMilliseconds
+    $r
+}
+
+function Open-Carpeta([string]$ruta, [bool]$seleccionar = $false) {
+    if (-not $IsWin) { return }
+    if ($seleccionar -and (Test-Path -LiteralPath $ruta -PathType Leaf)) { Start-Process -FilePath 'explorer.exe' -ArgumentList "/select,`"$ruta`"" }
+    elseif (Test-Path -LiteralPath $ruta) { Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$ruta`"" }
+    else { throw 'Esa carpeta todavía no existe.' }
+}
+
+# ------------------------------------------------------------------ API de la ventana
+$Api = {
+    param($metodo, $ruta, $cuerpo, $query)
+    switch ($ruta) {
+        'estado'   { return (Get-EstadoUi) }
+        'latido'   { $script:Latido = Get-Date; return @{ ok = $true } }
+        'historial' { return @{ versiones = @(Get-Historial) } }
+        'cambios'  {
+            $c = Read-JsonSafe $CambiosPath
+            if (-not $c) { return @{ cambiados = @(); borrados = @() } }
+            return @{ cambiados = @($c.cambiados); borrados = @($c.borrados) }
+        }
+        'escanear' { Start-Admin 'cambios'; return (Get-EstadoUi) }
+        'publicar' {
+            $msg = if ($cuerpo -and $cuerpo.mensaje) { ([string]$cuerpo.mensaje).Trim() } else { '' }
+            if ($msg.Length -lt 3) { throw 'Escribe qué cambió en esta versión.' }
+            $ver = if ($cuerpo -and $cuerpo.version) { ([string]$cuerpo.version).Trim() } else { '' }
+            if ($ver -and $ver -notmatch '^\d+(\.\d+){1,3}$') { throw 'El número de versión solo puede tener números separados por puntos, por ejemplo 1.2.0' }
+            $cfg = Get-AdminCfg
+            $ok = if ($cfg.Mode -eq 'local') { [bool]($cfg.LocalDir -and $cfg.PublicUrl) } else { [bool]($cfg.VpsHost -and $cfg.RemoteDir -and $cfg.PublicUrl) }
+            if (-not $ok) { throw 'Primero elige dónde se publica (Ajustes).' }
+            Write-JsonAtomic (Join-Path $Estado 'peticion.json') ([ordered]@{ mensaje = $msg; version = $ver })
+            Start-Admin 'publicar'
+            return (Get-EstadoUi)
+        }
+        'launcher' { Start-Admin 'launcher'; return (Get-EstadoUi) }
+        'launcher-forzar' { Start-Admin 'launcher' '-Forzar'; return (Get-EstadoUi) }
+        'jugadores-zip' { Start-Admin 'jugadores'; return (Get-EstadoUi) }
+        'resubir' { Start-Admin 'resubir'; return (Get-EstadoUi) }
+        'config'   { Set-Ajustes $cuerpo; return (Get-EstadoUi) }
+        'modo' {
+            $m = [string]$cuerpo.modo
+            if ($m -eq 'local') { Start-Admin 'local' }
+            elseif ($m -eq 'vps') {
+                if ($cuerpo.PSObject.Properties.Name -contains 'vpsHost') { Set-Ajustes $cuerpo }
+                $c = Get-AdminCfg
+                if (-not $c.VpsHost -or -not $c.RemoteDir -or -not $c.PublicUrl) { throw 'Completa la IP, la carpeta remota y la dirección pública del servidor.' }
+                Start-Admin 'configurar'
+            } else { throw 'Modo no válido.' }
+            return (Get-EstadoUi)
+        }
+        'servidor' {
+            if ([string]$cuerpo.accion -eq 'encender') { Start-ServidorLocal } else { Stop-ServidorLocal }
+            return (Get-EstadoUi)
+        }
+        'probar-conexion' { return (Test-Conexion) }
+        'probar' {
+            if ($script:PruebaPid -and (Test-Vivo $script:PruebaPid)) { return @{ ok = $true; yaAbierto = $true } }
+            $cfg = Get-AdminCfg
+            if (-not $cfg.PublicUrl) { throw 'Primero elige dónde se publica (Ajustes).' }
+            if ($cfg.Mode -eq 'local') { Start-ServidorLocal }
+            $datos = Get-DatosPrueba
+            New-Item -ItemType Directory -Force -Path $datos | Out-Null
+            $cp = Join-Path $datos 'config.json'
+            if (-not (Test-Path -LiteralPath $cp)) {
+                Write-JsonAtomic $cp ([ordered]@{ nombre = ''; tipo = 'offline'; ramMB = 6144; acceso = $true })
+            }
+            $launcher = [System.IO.Path]::Combine($Tool, 'jugadores', 'app', 'launcher.ps1')
+            $opc = if ($IsWin) { '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden' } else { '-NoProfile' }
+            $sp = @{ FilePath = $PSExe; ArgumentList = "$opc -File `"$launcher`" -Servidor `"$($cfg.PublicUrl)`" -Datos `"$datos`""; PassThru = $true }
+            if ($IsWin) { $sp.WindowStyle = 'Hidden' }
+            $p = Start-Process @sp
+            $script:PruebaPid = $p.Id
+            return @{ ok = $true }
+        }
+        'abrir' {
+            $cfg = Get-AdminCfg
+            switch ([string]$cuerpo.que) {
+                'zip'     { Open-Carpeta (Get-ZipPath $cfg) $true }
+                'modpack' { Open-Carpeta ([string]$cfg.PackDir) }
+                'admin'   { Open-Carpeta $Tool }
+                'prueba'  { Open-Carpeta (Get-DatosPrueba) }
+                default   { throw 'No sé abrir eso.' }
+            }
+            return @{ ok = $true }
+        }
+        'salir' { $script:CiderStop = $true; return @{ ok = $true } }
+        default { throw "Ruta desconocida: $ruta" }
+    }
+}
+
+# ------------------------------------------------------------------ arranque
+$mutex = $null
+if (-not $SinVentana) {
+    $mutex = New-Object System.Threading.Mutex($false, 'Local\SpicedCiderAdminPanel')
+    $tengo = $false
+    try { $tengo = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
+    if (-not $tengo) { exit 0 }
+}
+try {
+    $token = New-CiderToken
+    $srv = New-CiderListener $PuertoBase
+    $url = "http://127.0.0.1:$($srv.Port)/"
+    if ($SinVentana) { Write-Host "URL=$url TOKEN=$token" }
+    $ventana = $null; $abierta = Get-Date
+    if (-not $SinVentana) { $ventana = Open-Ventana $url 1120 740 (Join-Path $Estado 'ventana') }
+    $tick = {
+        if ($SinVentana) { return }
+        $seg = ((Get-Date) - $abierta).TotalSeconds
+        $viva = ($ventana -and -not $ventana.HasExited)
+        if ($ventana -and $ventana.HasExited -and $seg -gt 8) { $script:CiderStop = $true; return }
+        if (-not $viva -and ((Get-Date) - $script:Latido).TotalSeconds -gt 60 -and $seg -gt 60) { $script:CiderStop = $true }
+    }
+    try {
+        Start-CiderLoop -Srv $srv -UiDir (Join-Path $Panel 'ui') -Api $Api -Token $token -OnTick $tick
+    } finally {
+        try { $srv.Listener.Stop() } catch { }
+    }
+} catch {
+    $msg = $_.Exception.Message
+    try { [System.IO.File]::AppendAllText((Join-Path $Estado 'panel-error.txt'), ("{0:yyyy-MM-dd HH:mm:ss}  {1}`r`n" -f (Get-Date), $msg), $Utf8) } catch { }
+    if ($IsWin -and -not $SinVentana) {
+        try {
+            Add-Type -AssemblyName System.Windows.Forms
+            [void][System.Windows.Forms.MessageBox]::Show("No se pudo abrir el panel.`r`n`r`n$msg", 'Spiced Cider - administrador', 'OK', 'Error')
+        } catch { }
+    } else { throw }
+} finally {
+    if ($mutex) { try { $mutex.ReleaseMutex() } catch { } }
+}

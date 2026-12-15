@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Spiced Cider · Administrador</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+@font-face { font-family: 'Jersey 10'; font-weight: 400; font-display: swap; src: url(fonts/jersey-10-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 400; font-display: swap; src: url(fonts/figtree-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 600; font-display: swap; src: url(fonts/figtree-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 700; font-display: swap; src: url(fonts/figtree-latin-700-normal.woff2) format('woff2'); }
+
+:root {
+  --azul: #6b8dff; --azul-hondo: #4863d9; --azul-sombra: #26358a; --azul-tinta: #0f1c55;
+  --cacao: #2a1815; --cacao-2: #3a2420; --cacao-3: #52342d; --borde: #150b09;
+  --sidra: #e89b6d; --ambar: #df7126; --canela: #8f563b;
+  --tinta: #eef2ff; --tinta-2: #cbb8ae; --hoja: #9fcf7a; --error: #ff9a8c;
+  --px: 4px;
+  --pixel: 'Jersey 10', 'Courier New', monospace;
+  --texto: 'Figtree', 'Segoe UI', system-ui, sans-serif;
+  --marco: 0 calc(var(--px) * -1) 0 0 var(--borde), 0 var(--px) 0 0 var(--borde),
+           calc(var(--px) * -1) 0 0 0 var(--borde), var(--px) 0 0 0 var(--borde);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--cacao); color: var(--tinta); font: 400 15px/1.5 var(--texto); overflow: hidden; user-select: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+.ventana { display: grid; grid-template-columns: 224px 1fr; height: 100vh; }
+
+/* ---------------------------------------------------------------- lateral */
+.lateral { background: var(--azul); color: var(--azul-tinta); display: flex; flex-direction: column; padding: 26px 0 18px; min-height: 0; }
+.marca { display: flex; align-items: center; gap: 12px; padding: 0 22px 26px; }
+.marca img { width: 52px; height: 52px; image-rendering: pixelated; flex: none; }
+.marca b { display: block; font: 400 31px/.95 var(--pixel); color: #fff; text-shadow: 2px 2px 0 var(--azul-sombra); }
+.marca span { display: block; font-size: 13px; font-weight: 600; margin-top: 3px; }
+.nav { display: flex; flex-direction: column; gap: 6px; padding: 0 14px; }
+.nav button { text-align: left; border: 0; background: transparent; height: 46px; padding: 0 14px; cursor: pointer;
+  font: 400 27px/1 var(--pixel); color: var(--azul-tinta); letter-spacing: .01em; display: flex; align-items: center; gap: 10px; margin: var(--px); }
+.nav button:hover { background: var(--azul-hondo); color: #fff; }
+.nav button[aria-current="page"] { background: var(--cacao); color: var(--tinta);
+  box-shadow: 0 calc(var(--px) * -1) 0 0 var(--borde), 0 var(--px) 0 0 var(--borde), calc(var(--px) * -1) 0 0 0 var(--borde), var(--px) 0 0 0 var(--borde); }
+.nav .punto { width: 10px; height: 10px; background: var(--ambar); margin-left: auto; display: none; }
+.nav button.aviso .punto { display: block; }
+.lateral .espacio { flex: 1; }
+.srv { margin: 0 22px; font-size: 13px; font-weight: 600; line-height: 1.35; }
+.srv i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; background: var(--azul-sombra); }
+.srv.on i { background: #2f7d2a; }
+.srv.mal i { background: #a63a2a; }
+
+/* ---------------------------------------------------------------- contenido */
+.contenido { padding: 24px 38px 16px 38px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.vista { display: none; min-height: 0; flex: 1; flex-direction: column; }
+.contenido[data-vista="publicar"] #v-publicar,
+.contenido[data-vista="historial"] #v-historial,
+.contenido[data-vista="jugadores"] #v-jugadores,
+.contenido[data-vista="ajustes"] #v-ajustes { display: flex; }
+h2 { font: 400 31px/1.15 var(--pixel); margin: 0 0 6px; }
+h3 { font: 400 25px/1.2 var(--pixel); margin: 0 0 6px; color: var(--sidra); }
+.sub { color: var(--tinta-2); margin: 0 0 14px; max-width: 62ch; }
+p { margin: 0 0 10px; }
+small, .peque { color: var(--tinta-2); font-size: 13.5px; }
+.desplaza { flex: 1; min-height: 0; overflow: auto; padding: 4px 12px 8px 4px; margin-right: -12px; }
+.desplaza::-webkit-scrollbar, .lista::-webkit-scrollbar { width: 12px; }
+.desplaza::-webkit-scrollbar-track, .lista::-webkit-scrollbar-track { background: var(--cacao-2); }
+.desplaza::-webkit-scrollbar-thumb, .lista::-webkit-scrollbar-thumb { background: var(--canela); border: 3px solid var(--cacao-2); }
+
+/* botones */
+.btn { background: var(--cacao-3); border: 0; height: 40px; padding: 0 18px; cursor: pointer; font-weight: 600; white-space: nowrap;
+  box-shadow: var(--marco), inset 3px 3px 0 rgba(255,255,255,.14), inset -3px -3px 0 rgba(0,0,0,.28); margin: var(--px); }
+.btn:hover { background: #63403a; }
+.btn:active { transform: translateY(2px); }
+.btn:disabled { opacity: .45; cursor: default; transform: none; }
+.btn[aria-pressed="true"] { background: var(--canela); box-shadow: var(--marco), inset 3px 3px 0 rgba(0,0,0,.28), inset -3px -3px 0 rgba(255,255,255,.14); }
+.btn.suave { background: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; padding: 0 6px; height: 32px; color: var(--tinta-2); margin: 0; }
+.btn.suave:hover { color: var(--tinta); background: transparent; }
+.principal { border: 0; cursor: pointer; background: var(--ambar); color: #1d0f0c; height: 60px; padding: 0 34px; margin: var(--px);
+  font: 400 34px/1 var(--pixel); letter-spacing: .02em;
+  box-shadow: var(--marco), inset 4px 4px 0 #f59a52, inset -4px -8px 0 #a94f12; }
+.principal:hover { background: #ea7f2f; }
+.principal:active { transform: translateY(4px); box-shadow: var(--marco), inset 4px 4px 0 #a94f12, inset -4px -4px 0 #f59a52; }
+.principal:disabled { background: var(--canela); color: #3a2018; cursor: default; transform: none;
+  box-shadow: var(--marco), inset 4px 4px 0 #a06848, inset -4px -8px 0 #6f3f29; }
+
+/* campos */
+.campo { display: block; margin: 0 0 16px; }
+.campo > span { display: block; font-weight: 600; margin-bottom: 6px; }
+.campo small { display: block; margin-top: 6px; }
+input[type=text], input[type=number], textarea { width: calc(100% - 8px); margin: var(--px); padding: 0 14px; border: 0; background: var(--cacao-2); font-size: 16px; user-select: text;
+  box-shadow: var(--marco), inset 4px 4px 0 rgba(0,0,0,.35); }
+input[type=text], input[type=number] { height: 44px; }
+textarea { padding: 10px 14px; resize: none; line-height: 1.45; height: 96px; }
+input::placeholder, textarea::placeholder { color: #8d766c; }
+.fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.fila > .campo { flex: 1; min-width: 150px; margin-bottom: 8px; }
+.ok { color: var(--hoja); font-weight: 600; }
+.mal { color: var(--error); font-weight: 600; }
+
+/* tarjetas */
+.tarjeta { background: var(--cacao-2); padding: 18px 20px 14px; margin: 0 4px 22px;
+  box-shadow: var(--marco), inset 4px 4px 0 rgba(255,255,255,.05); }
+.tarjeta h3 { margin-bottom: 4px; }
+.tarjeta p:last-child { margin-bottom: 4px; }
+
+/* tira de tarea */
+.tarea { position: relative; background: var(--cacao-2); margin: 0 4px 16px; padding: 12px 18px 10px; box-shadow: var(--marco), inset 4px 4px 0 rgba(255,255,255,.05); }
+.tarea .linea { font-weight: 700; font-size: 16px; margin: 0; }
+.tarea.bien .linea { color: var(--hoja); }
+.tarea.mal .linea { color: var(--error); }
+.tarea .det { margin: 3px 0 0; color: var(--tinta-2); white-space: pre-line; }
+.tarea #tareaCerrar { position: absolute; right: 12px; top: 8px; }
+.barra { height: 20px; background: var(--cacao); margin: 12px 4px 8px; position: relative; overflow: hidden; box-shadow: var(--marco), inset 4px 4px 0 rgba(0,0,0,.35); }
+.barra i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--sidra) 0 12px, #b9672f 12px 16px); transition: width .4s steps(12); }
+.barra.indet i { width: 34%; animation: corre 1.5s steps(15) infinite; }
+@keyframes corre { from { margin-left: -34%; } to { margin-left: 100%; } }
+details.logs { margin-top: 4px; }
+details.logs summary { cursor: pointer; color: var(--tinta-2); text-decoration: underline; text-underline-offset: 4px; width: max-content; }
+details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--cacao); font: 12.5px/1.45 Consolas, 'Courier New', monospace; color: var(--tinta-2); max-height: 150px; overflow: auto; white-space: pre-wrap; user-select: text; }
+
+/* publicar: versiones */
+.rejilla { display: grid; grid-template-columns: 350px 1fr; gap: 30px; flex: 1; min-height: 0; }
+.izq { overflow: auto; min-height: 0; padding: 2px 10px 6px 4px; margin-right: -10px; }
+.der { display: flex; flex-direction: column; min-height: 0; }
+.versiones { display: flex; align-items: flex-start; gap: 14px; margin: 0 0 20px; }
+.ver { min-width: 0; }
+.ver .cuando { color: var(--tinta-2); font-weight: 600; font-size: 13.5px; line-height: 1.3; margin: 0; max-width: 130px; }
+.ver .num { font: 400 58px/1 var(--pixel); margin: 2px 0 0; letter-spacing: .01em; }
+.ver.actual .num { color: var(--tinta-2); }
+.ver.siguiente .num { color: var(--sidra); text-shadow: 3px 3px 0 #5b2e1c; }
+.ver .cambiar { margin-top: 2px; }
+.flecha { width: 36px; height: 32px; flex: none; image-rendering: pixelated; fill: var(--canela); margin-top: 34px; }
+.alDia { font: 400 30px/1.15 var(--pixel); margin: 0; }
+.alDia span { font: 400 15px/1.4 var(--texto); color: var(--tinta-2); display: block; margin-top: 6px; }
+#inputVersion { width: 130px; height: 38px; font-size: 18px; margin-left: 0; }
+
+/* lista de cambios */
+.cab { margin: 0 4px 8px; }
+.cab b { display: block; }
+.cab b { font-size: 16px; }
+.lista { flex: 1; min-height: 0; overflow: auto; margin: 4px 4px 14px; padding: 0; background: var(--cacao-2); box-shadow: var(--marco), inset 4px 4px 0 rgba(0,0,0,.28); }
+.lista div { display: flex; gap: 12px; align-items: baseline; padding: 4px 14px; font-size: 14px; border-top: 1px solid #4a2f29; }
+.lista div:first-child { border-top: 0; padding-top: 8px; }
+.lista div:last-child { padding-bottom: 8px; }
+.lista .etq { flex: none; width: 74px; font-weight: 700; font-size: 12.5px; }
+.lista .etq.nuevo { color: var(--hoja); } .lista .etq.cambio { color: var(--sidra); } .lista .etq.quita { color: var(--error); }
+.lista .ruta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista .peso { flex: none; color: var(--tinta-2); font-size: 13px; }
+.lista .vacio { color: var(--tinta-2); display: block; padding: 12px 14px; }
+.publicarFila { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+
+/* historial */
+.nov { padding: 14px 0; border-top: 4px dotted var(--cacao-3); }
+.nov:first-child { border-top: 0; }
+.nov b { font: 400 30px/1 var(--pixel); color: var(--sidra); }
+.nov time { color: var(--tinta-2); margin-left: 10px; font-size: 13.5px; }
+.nov p { margin: 6px 0 0; white-space: pre-line; max-width: 70ch; user-select: text; }
+.nov small { display: block; margin-top: 4px; }
+
+/* clave publica */
+.clave { font: 12.5px/1.45 Consolas, 'Courier New', monospace; background: var(--cacao); padding: 10px 12px; word-break: break-all; color: var(--tinta-2); user-select: text; margin: 6px 4px 10px; }
+.pie { display: flex; gap: 10px; align-items: center; padding-top: 12px; }
+.pie .estadoGuardar { font-weight: 600; }
+
+.perdido { position: fixed; inset: 0; background: rgba(21,11,9,.94); display: none; align-items: center; justify-content: center; text-align: center; padding: 40px; z-index: 10; }
+.perdido.si { display: flex; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .barra.indet i { width: 100%; opacity: .5; }
+}
+</style>
+</head>
+<body>
+<div class="ventana">
+  <aside class="lateral">
+    <div class="marca">
+      <img src="favicon.png" alt="">
+      <div><b>Spiced Cider</b><span>Administrador</span></div>
+    </div>
+    <nav class="nav" aria-label="Secciones">
+      <button type="button" data-ir="publicar" aria-current="page">Publicar<i class="punto"></i></button>
+      <button type="button" data-ir="historial">Historial</button>
+      <button type="button" data-ir="jugadores">Jugadores</button>
+      <button type="button" data-ir="ajustes">Ajustes<i class="punto"></i></button>
+    </nav>
+    <div class="espacio"></div>
+    <div class="srv" id="srv"><i></i><span id="srvTexto">Comprobando…</span></div>
+  </aside>
+
+  <main class="contenido" id="contenido" data-vista="publicar">
+
+    <div id="tarea" class="tarea" hidden aria-live="polite">
+      <p class="linea" id="tareaLinea"></p>
+      <div class="barra" id="tareaBarra"><i id="tareaRelleno"></i></div>
+      <p class="det" id="tareaDet"></p>
+      <details class="logs" id="tareaLogs"><summary>Ver detalles</summary><pre id="tareaPre"></pre></details>
+      <button class="btn suave" type="button" id="tareaCerrar" hidden>Cerrar</button>
+    </div>
+
+    <!-- ============================================ publicar -->
+    <section class="vista" id="v-publicar">
+      <h2>Publicar una actualización</h2>
+      <p class="sub" style="margin-bottom:14px">Tus jugadores la reciben la próxima vez que pulsen Jugar.</p>
+      <div class="rejilla">
+        <div class="izq">
+          <div class="versiones" id="versiones">
+            <div class="ver actual"><p class="cuando">Tus jugadores tienen</p><p class="num" id="verActual">—</p></div>
+            <svg class="flecha" id="flecha" viewBox="0 0 9 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 3h9v2H0zM6 1h1v6H6zM7 2h1v4H7z"/></svg>
+            <div class="ver siguiente" id="bloqueSig">
+              <p class="cuando">Si publicas ahora</p>
+              <p class="num" id="verSig">—</p>
+              <p class="cambiar"><button class="btn suave" type="button" id="cambiarNum">Elegir otro número</button>
+                <input type="text" id="inputVersion" maxlength="14" spellcheck="false" hidden aria-label="Número de versión"></p>
+            </div>
+            <p class="alDia" id="alDia" hidden>Todo al día.<br><span>Cuando cambies algo en el modpack, aparecerá aquí.</span></p>
+          </div>
+          <label class="campo" id="campoMensaje">
+            <span>¿Qué cambió?</span>
+            <textarea id="mensaje" maxlength="600" placeholder="Por ejemplo: nuevas armas de fuego y jefes más equilibrados"></textarea>
+            <small>Lo verán tus jugadores en Novedades.</small>
+          </label>
+          <div class="publicarFila">
+            <button class="principal" type="button" id="publicar">Publicar</button>
+            <span class="peque" id="ayudaPublicar"></span>
+          </div>
+          <div class="mal" id="errPublicar" role="alert" style="margin:8px 4px 0"></div>
+        </div>
+        <div class="der">
+          <div class="cab">
+            <b id="cabTitulo">Revisando los archivos…</b>
+            <span class="peque" id="cabFecha"></span>
+          </div>
+          <div class="lista" id="lista"><span class="vacio">Revisando…</span></div>
+          <div class="fila" style="margin-top:2px"><button class="btn" type="button" id="revisar">Revisar de nuevo</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================ historial -->
+    <section class="vista" id="v-historial">
+      <h2>Historial</h2>
+      <p class="sub">Todo lo que has publicado, de lo más nuevo a lo más viejo.</p>
+      <div class="desplaza" id="listaHistorial"></div>
+    </section>
+
+    <!-- ============================================ jugadores -->
+    <section class="vista" id="v-jugadores">
+      <h2>Jugadores</h2>
+      <p class="sub">Lo que necesitas para que tus amigos entren y para comprobar que todo funciona.</p>
+      <div class="desplaza">
+
+        <div class="tarjeta">
+          <h3>Paquete para tus amigos</h3>
+          <p>Una carpeta pequeña que se extrae en cualquier sitio. Dentro está <b>Spiced Cider.bat</b>: lo abren, escriben su nombre y juegan.</p>
+          <p class="peque" id="zipInfo"></p>
+          <p class="mal" id="zipAviso" hidden>Estás en modo de prueba: este paquete solo funciona en este PC. Para tus amigos, configura el VPS en Ajustes.</p>
+          <div class="fila">
+            <button class="btn" type="button" id="crearZip">Crear paquete</button>
+            <button class="btn" type="button" id="mostrarZip">Mostrar en la carpeta</button>
+          </div>
+        </div>
+
+        <div class="tarjeta">
+          <h3>Servidor</h3>
+          <p id="servidorTexto"></p>
+          <div class="fila" id="servidorLocalBtns" hidden>
+            <button class="btn" type="button" id="srvEncender">Encender servidor de prueba</button>
+            <button class="btn" type="button" id="srvApagar">Apagar</button>
+          </div>
+          <div class="fila" id="servidorVpsBtns" hidden>
+            <button class="btn" type="button" id="probarConexion">Probar conexión</button>
+          </div>
+          <p id="conexionResultado" style="margin-top:6px"></p>
+        </div>
+
+        <div class="tarjeta">
+          <h3>Probar como un amigo</h3>
+          <p>Abre el launcher de los jugadores con una instalación aparte, como si fueras alguien que entra por primera vez. No toca tu juego.</p>
+          <div class="fila">
+            <button class="btn" type="button" id="probar">Abrir como jugador</button>
+            <button class="btn suave" type="button" id="abrirPrueba">Abrir su carpeta</button>
+          </div>
+          <p class="peque" id="pruebaAviso" style="margin-top:6px"></p>
+        </div>
+
+        <div class="tarjeta">
+          <h3>Launcher en el servidor</h3>
+          <p>El launcher se actualiza solo en el PC de tus amigos cuando lo cambias aquí. Se sube también cada vez que publicas.</p>
+          <p class="peque" id="launcherInfo"></p>
+          <div class="fila"><button class="btn" type="button" id="subirLauncher">Subir launcher y herramientas</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================ ajustes -->
+    <section class="vista" id="v-ajustes">
+      <h2>Ajustes</h2>
+      <p class="sub">Dónde está el modpack y a dónde se publica.</p>
+      <div class="desplaza">
+        <div class="tarjeta">
+          <h3>Modpack</h3>
+          <label class="campo">
+            <span>Carpeta del modpack</span>
+            <input type="text" id="packDir" spellcheck="false">
+            <small id="packEstado"></small>
+          </label>
+          <div class="fila"><button class="btn" type="button" id="abrirModpack">Abrir carpeta</button></div>
+        </div>
+
+        <div class="tarjeta">
+          <h3>Dónde se publica</h3>
+          <div class="fila" style="margin-bottom:8px">
+            <button class="btn" type="button" id="modoLocal" aria-pressed="true">En este PC (pruebas)</button>
+            <button class="btn" type="button" id="modoVps" aria-pressed="false">En un VPS</button>
+          </div>
+          <div id="bloqueLocal">
+            <p>Se publica en una carpeta de este PC y se sirve solo aquí. Sirve para probar todo antes de tener el VPS.</p>
+            <p class="peque" id="localInfo"></p>
+            <div class="fila"><button class="btn" type="button" id="activarLocal">Usar el modo de prueba</button></div>
+          </div>
+          <div id="bloqueVps" hidden>
+            <div class="fila">
+              <label class="campo" style="flex:2"><span>IP o dominio</span><input type="text" id="vpsHost" spellcheck="false" placeholder="203.0.113.10"></label>
+              <label class="campo"><span>Usuario</span><input type="text" id="vpsUser" spellcheck="false"></label>
+              <label class="campo" style="flex:0 0 110px;min-width:110px"><span>Puerto SSH</span><input type="text" id="vpsPort" inputmode="numeric" spellcheck="false"></label>
+            </div>
+            <label class="campo"><span>Carpeta en el VPS</span><input type="text" id="remoteDir" spellcheck="false" placeholder="/srv/spicedcider/web"><small>Te la muestra instalar-vps.sh al terminar.</small></label>
+            <label class="campo"><span>Dirección pública</span><input type="text" id="publicUrl" spellcheck="false" placeholder="https://tu-dominio/spicedcider"><small>La que usarán tus amigos. También la muestra instalar-vps.sh.</small></label>
+            <div class="fila"><button class="btn" type="button" id="guardarVps">Guardar y probar conexión</button></div>
+            <div id="bloqueClave" hidden>
+              <p style="margin-top:12px"><b>Clave pública</b> <small>Pégala en el VPS cuando instalar-vps.sh la pida.</small></p>
+              <div class="clave" id="clavePublica"></div>
+              <button class="btn" type="button" id="copiarClave">Copiar clave</button>
+            </div>
+          </div>
+        </div>
+
+        <details class="tarjeta" id="avanzado">
+          <summary style="cursor:pointer;font:400 25px/1.2 var(--pixel);color:var(--sidra)">Avanzado</summary>
+          <label class="campo" style="margin-top:12px">
+            <span>Carpeta de Freesm</span>
+            <input type="text" id="freesmDir" spellcheck="false">
+            <small id="freesmEstado">De aquí se toma el motor del juego que reciben tus amigos.</small>
+          </label>
+          <div class="fila">
+            <button class="btn" type="button" id="reempaquetar">Volver a empaquetar Java y Freesm</button>
+            <button class="btn" type="button" id="resubir">Volver a subir todo</button>
+          </div>
+          <p class="peque" style="margin-top:6px">«Volver a subir todo» olvida lo ya publicado y sube todo en la próxima publicación. Úsalo solo si algo quedó a medias.</p>
+        </details>
+      </div>
+      <div class="pie">
+        <button class="principal" type="button" id="guardar" style="height:52px;font-size:30px">Guardar</button>
+        <span class="estadoGuardar" id="estadoGuardar" role="status"></span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="perdido" id="perdido" role="alert">
+  <div>
+    <h2>La ventana perdió la conexión</h2>
+    <p class="sub" style="margin:0 auto">Cierra esta ventana y abre ADMIN.bat otra vez.</p>
+  </div>
+</div>
+
+<script>
+'use strict';
+const TOKEN = '__TOKEN__';
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+let E = null, vista = 'publicar', fallos = 0, temporizador = null;
+let modoElegido = 'local', ajustesCargados = false, ajustesSucios = false;
+let cambiosFecha = null, cambiosDatos = null, escaneoInicial = false, ultimoEscaneo = 0;
+let avisoLocal = null, resultado = null, tareaDescartada = 0, tareaVista = null, versionPropia = false, historialVisto = null;
+
+async function api(ruta, cuerpo) {
+  const r = await fetch('/api/' + ruta, {
+    method: cuerpo === undefined ? 'GET' : 'POST',
+    headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' },
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo)
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Algo salió mal');
+  return j;
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function mb(b) { return b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+function hora(f) { const d = new Date(String(f).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }); }
+
+function programar() {
+  clearTimeout(temporizador);
+  temporizador = setTimeout(refrescar, E && E.tarea && E.tarea.activa ? 500 : 1500);
+}
+async function refrescar() {
+  try { E = await api('estado'); fallos = 0; $('#perdido').classList.remove('si'); render(); }
+  catch (e) { if (++fallos >= 4) $('#perdido').classList.add('si'); }
+  programar();
+}
+
+function ir(v) {
+  if (v !== vista) { avisoLocal = null; resultado = null; }
+  vista = v;
+  $('#contenido').dataset.vista = v;
+  $$('.nav button').forEach((b) => b.setAttribute('aria-current', b.dataset.ir === v ? 'page' : 'false'));
+  if (v === 'ajustes' && E) { cargarAjustes(!ajustesSucios); }
+  if (v === 'publicar' && E) renderLista();
+  if (v === 'historial') cargarHistorial();
+  render();
+}
+$$('.nav button').forEach((b) => b.addEventListener('click', () => ir(b.dataset.ir)));
+
+// ------------------------------------------------------------------ tira de tarea
+const NOMBRES = { publicar: 'Publicando', cambios: 'Revisando los archivos', launcher: 'Subiendo el launcher', jugadores: 'Creando el paquete', configurar: 'Probando la conexión', local: 'Activando el modo de prueba', resubir: 'Preparando' };
+function renderTarea() {
+  const t = E.tarea, cont = $('#tarea');
+  const barra = $('#tareaBarra'), det = $('#tareaDet');
+  // 1) una tarea en marcha (la revision de archivos se ve en la lista, no aqui)
+  if (t.activa && t.nombre !== 'cambios') {
+    cont.hidden = false; cont.className = 'tarea';
+    $('#tareaLinea').textContent = t.texto && t.texto !== 'Empezando' ? t.texto : (NOMBRES[t.nombre] || 'Trabajando') + '…';
+    barra.hidden = false;
+    const indet = !(t.pct >= 0);
+    barra.classList.toggle('indet', indet);
+    $('#tareaRelleno').style.width = indet ? '' : Math.max(2, t.pct) + '%';
+    det.textContent = ''; $('#tareaCerrar').hidden = true;
+    ponerLogs(t.log); return;
+  }
+  // 2) un aviso o el resultado de la ultima tarea
+  let r = null;
+  if (avisoLocal) r = { error: avisoLocal, log: [] };
+  else if (resultado) r = resultado;
+  else if (!t.activa && t.nombre === 'cambios' && t.error && t.reciente && t.t !== tareaDescartada) r = { error: t.error, log: t.log };
+  if (!r) { cont.hidden = true; return; }
+  cont.hidden = false; cont.className = 'tarea ' + (r.error ? 'mal' : 'bien');
+  barra.hidden = true;
+  if (r.error) { $('#tareaLinea').textContent = 'Algo salió mal'; det.textContent = r.error; }
+  else { const f = resumenFin(r.log); $('#tareaLinea').textContent = f.titulo; det.textContent = f.detalle; }
+  $('#tareaCerrar').hidden = false;
+  ponerLogs(r.log);
+}
+const TITULOS = [/^Versión .+ publicada/, /^No hay cambios/, /^Creado:/, /^Launcher de los jugadores publicado/, /^El launcher de los jugadores ya está al día/, /^Conexión correcta/, /^Modo local listo/, /^Listo\./];
+const RUIDO = /^(Empaquetando|Copiando|Subiendo|Revisando|Probando|Archivos |Launcher: )/;
+function resumenFin(log) {
+  const l = (log || []).filter((x) => x && !/^\s/.test(x));
+  let titulo = 'Listo', usada = -1;
+  for (const p of TITULOS) { const i = l.findIndex((x) => p.test(x)); if (i >= 0) { titulo = l[i]; usada = i; break; } }
+  const resto = l.filter((x, i) => i !== usada && !RUIDO.test(x)).slice(-2);
+  return { titulo, detalle: resto.join('\n') };
+}
+function ponerLogs(log) {
+  const txt = (log || []).join('\n');
+  $('#tareaLogs').hidden = !txt;
+  if ($('#tareaPre').textContent !== txt) $('#tareaPre').textContent = txt;
+}
+$('#tareaCerrar').addEventListener('click', () => { avisoLocal = null; resultado = null; tareaDescartada = E.tarea.t; renderTarea(); });
+
+// ------------------------------------------------------------------ render general
+function render() {
+  if (!E) return;
+  renderTarea();
+  renderLateral();
+  // al terminar una publicacion se vuelve a revisar
+  const t = E.tarea;
+  if (tareaVista && tareaVista.activa && !t.activa && t.nombre !== 'cambios') { resultado = { nombre: t.nombre, error: t.error, log: t.log }; renderTarea(); }
+  if (tareaVista && tareaVista.activa && !t.activa && t.nombre === 'publicar' && !t.error) { $('#mensaje').value = ''; versionPropia = false; $('#inputVersion').hidden = true; $('#cambiarNum').hidden = false; escanear(); }
+  if (tareaVista && tareaVista.activa && !t.activa && t.nombre === 'cambios') cargarCambios(true);
+  tareaVista = { activa: t.activa, nombre: t.nombre };
+  if (!escaneoInicial && !t.activa) { escaneoInicial = true; escanear(); }
+  if (E.cambios && E.cambios.fecha !== cambiosFecha) cargarCambios();
+  if (vista === 'publicar') renderPublicar();
+  if (vista === 'jugadores') renderJugadores();
+  if (vista === 'ajustes') renderAjustes();
+  if (vista === 'historial' && E.tarea && !E.tarea.activa && historialVisto !== E.version) cargarHistorial();
+}
+
+function renderLateral() {
+  const s = $('#srv'); s.className = 'srv';
+  let txt;
+  if (E.modo === 'local') {
+    if (!E.configurado) txt = 'Sin configurar';
+    else if (E.servidor.activo) { s.classList.add('on'); txt = 'Servidor de prueba encendido'; }
+    else txt = 'Servidor de prueba apagado';
+  } else { txt = E.configurado ? 'Publicando en tu VPS' : 'VPS sin configurar'; if (E.configurado) s.classList.add('on'); else s.classList.add('mal'); }
+  $('#srvTexto').textContent = txt;
+  $('.nav button[data-ir="ajustes"]').classList.toggle('aviso', !E.configurado || !E.packOk);
+}
+
+// ------------------------------------------------------------------ publicar
+function escanear() {
+  if (E && E.tarea && E.tarea.activa) return Promise.resolve();
+  ultimoEscaneo = Date.now();
+  return api('escanear', {}).then((x) => { E = x; render(); }).catch((e) => { $('#errPublicar').textContent = e.message; });
+}
+async function cargarCambios(fuerza) {
+  if (!E.cambios) return;
+  if (!fuerza && E.cambios.fecha === cambiosFecha) return;
+  try { cambiosDatos = await api('cambios'); cambiosFecha = E.cambios.fecha; if (vista === 'publicar') renderLista(); } catch (e) { }
+}
+function renderLista() {
+  const l = $('#lista'), d = cambiosDatos, c = E.cambios;
+  if (!d || !c) { l.innerHTML = '<span class="vacio">Revisando…</span>'; return; }
+  const filas = [];
+  d.cambiados.forEach((f) => filas.push('<div><span class="etq ' + (f.nuevo ? 'nuevo' : 'cambio') + '">' + (f.nuevo ? 'nuevo' : 'cambiado') + '</span><span class="ruta" title="' + esc(f.p) + '">' + esc(f.p) + '</span><span class="peso">' + mb(f.s) + '</span></div>'));
+  d.borrados.forEach((p) => filas.push('<div><span class="etq quita">se quita</span><span class="ruta" title="' + esc(p) + '">' + esc(p) + '</span><span class="peso"></span></div>'));
+  const resto = (c.total - d.cambiados.length) + (c.totalBorrados - d.borrados.length);
+  if (resto > 0) filas.push('<span class="vacio">…y ' + resto + ' más</span>');
+  l.innerHTML = filas.length ? filas.join('') : '<span class="vacio">No hay nada nuevo desde la última vez que publicaste.</span>';
+}
+function renderPublicar() {
+  const c = E.cambios, t = E.tarea, ocupado = t.activa;
+  const hay = !!c && (c.total > 0 || c.totalBorrados > 0);
+  $('#verActual').textContent = E.version || '—';
+  $('#verSig').textContent = (versionPropia && $('#inputVersion').value) ? $('#inputVersion').value : (c ? c.siguiente : '—');
+  $('#bloqueSig').hidden = !hay; $('#flecha').style.display = hay ? '' : 'none'; $('#alDia').hidden = hay || !c;
+  $('.ver.actual .cuando').textContent = c && !hay ? 'Tus jugadores tienen la versión' : 'Tus jugadores tienen';
+  $('#revisar').disabled = ocupado;
+  if (!c) { $('#cabTitulo').textContent = ocupado && t.nombre === 'cambios' ? 'Revisando los archivos…' : 'Todavía no se revisaron los archivos'; $('#cabFecha').textContent = ''; }
+  else {
+    const partes = [];
+    if (c.total) partes.push(c.total + (c.total === 1 ? ' archivo nuevo o cambiado' : ' archivos nuevos o cambiados') + ' (' + mb(c.bytes) + ')');
+    if (c.totalBorrados) partes.push(c.totalBorrados + (c.totalBorrados === 1 ? ' se quitará' : ' se quitarán') + ' a los jugadores');
+    $('#cabTitulo').textContent = partes.length ? partes.join(' · ') : 'Sin cambios pendientes';
+    $('#cabFecha').textContent = ocupado && t.nombre === 'cambios' ? 'revisando…' : 'revisado a las ' + hora(c.fecha) + ' · ' + c.archivosModpack + ' archivos en el modpack';
+  }
+  $('#campoMensaje').hidden = !hay;
+  const msg = $('#mensaje').value.trim();
+  const b = $('#publicar');
+  b.hidden = !hay;
+  b.textContent = 'Publicar ' + ($('#verSig').textContent || '');
+  let ayuda = '';
+  if (!E.configurado) ayuda = 'Antes elige dónde se publica, en Ajustes.';
+  else if (!E.packOk) ayuda = 'No encuentro la carpeta del modpack. Revisa Ajustes.';
+  else if (ocupado) ayuda = t.nombre === 'cambios' ? 'Revisando los archivos…' : 'Espera a que termine la tarea de arriba.';
+  else if (msg.length < 3) ayuda = 'Escribe qué cambió para poder publicar.';
+  b.disabled = !!ayuda;
+  $('#ayudaPublicar').textContent = ayuda;
+}
+$('#mensaje').addEventListener('input', () => { if (E) renderPublicar(); });
+$('#revisar').addEventListener('click', () => escanear());
+$('#cambiarNum').addEventListener('click', () => { versionPropia = true; const i = $('#inputVersion'); i.value = E.cambios ? E.cambios.siguiente : ''; i.hidden = false; $('#cambiarNum').hidden = true; i.focus(); i.select(); renderPublicar(); });
+$('#inputVersion').addEventListener('input', () => renderPublicar());
+$('#publicar').addEventListener('click', async () => {
+  $('#errPublicar').textContent = '';
+  const cuerpo = { mensaje: $('#mensaje').value };
+  if (versionPropia && $('#inputVersion').value.trim()) cuerpo.version = $('#inputVersion').value.trim();
+  try { E = await api('publicar', cuerpo); avisoLocal = null; resultado = null; tareaDescartada = 0; render(); refrescar(); }
+  catch (e) { $('#errPublicar').textContent = e.message; }
+});
+window.addEventListener('focus', () => { if (E && vista === 'publicar' && !E.tarea.activa && Date.now() - ultimoEscaneo > 20000) escanear(); });
+
+// ------------------------------------------------------------------ historial
+async function cargarHistorial() {
+  try {
+    const h = await api('historial'); historialVisto = E ? E.version : null;
+    const cont = $('#listaHistorial');
+    cont.innerHTML = h.versiones.length ? h.versiones.map((n) => '<div class="nov"><b>' + esc(n.version) + '</b><time>' + esc(n.fecha) + '</time>' +
+      (n.mensaje ? '<p>' + esc(n.mensaje) + '</p>' : '') + (n.resumen ? '<small>' + esc(n.resumen) + '</small>' : '') + '</div>').join('')
+      : '<p class="peque">Todavía no has publicado nada. Cuando lo hagas, cada versión aparecerá aquí con su mensaje.</p>';
+  } catch (e) { $('#listaHistorial').textContent = e.message; }
+}
+
+// ------------------------------------------------------------------ jugadores
+function renderJugadores() {
+  const z = E.zip, ocupado = E.tarea.activa;
+  $('#zipInfo').textContent = z.existe ? 'Último paquete: ' + z.fecha + ' · ' + z.kb + ' KB' : 'Todavía no has creado el paquete.';
+  $('#mostrarZip').hidden = !z.existe;
+  $('#zipAviso').hidden = !(E.modo === 'local' && E.configurado);
+  $('#crearZip').disabled = ocupado || !E.configurado;
+  const local = E.modo === 'local';
+  $('#servidorLocalBtns').hidden = !(local && E.configurado); $('#servidorVpsBtns').hidden = local || !E.configurado;
+  if (!E.configurado) $('#servidorTexto').textContent = 'Todavía no has elegido dónde se publica. Hazlo en Ajustes.';
+  else if (local) {
+    $('#servidorTexto').innerHTML = E.servidor.activo ? '<span class="ok">Encendido</span> en este PC. Solo se usa para pruebas.' : '<span class="mal">Apagado.</span> Enciéndelo para probar el launcher.';
+    $('#srvEncender').hidden = E.servidor.activo; $('#srvApagar').hidden = !E.servidor.propio;
+  } else $('#servidorTexto').textContent = 'Publicando en ' + E.publicUrl;
+  $('#probar').disabled = !E.configurado || E.pruebaAbierta;
+  $('#pruebaAviso').textContent = E.pruebaAbierta ? 'Ya está abierto: mira la otra ventana.' : (local ? 'Enciende el servidor de prueba solo, si hace falta.' : '');
+  $('#launcherInfo').textContent = E.launcher.publicado ? 'Última subida: ' + E.launcher.fecha : 'Todavía no se ha subido.';
+  $('#subirLauncher').disabled = ocupado || !E.configurado;
+}
+$('#crearZip').addEventListener('click', () => accion('jugadores-zip'));
+$('#mostrarZip').addEventListener('click', () => accion('abrir', { que: 'zip' }));
+$('#subirLauncher').addEventListener('click', () => accion('launcher'));
+$('#srvEncender').addEventListener('click', () => accion('servidor', { accion: 'encender' }));
+$('#srvApagar').addEventListener('click', () => accion('servidor', { accion: 'apagar' }));
+$('#probar').addEventListener('click', () => accion('probar', {}, true));
+$('#abrirPrueba').addEventListener('click', () => accion('abrir', { que: 'prueba' }));
+$('#probarConexion').addEventListener('click', async () => {
+  const r = $('#conexionResultado'); r.className = ''; r.textContent = 'Probando…';
+  try {
+    const x = await api('probar-conexion', {});
+    r.className = 'ok';
+    r.textContent = 'Conectado: versión ' + (x.version || '—') + ' en ' + x.ms + ' ms. ' + (x.launcher ? 'El launcher está publicado.' : 'El launcher todavía no está subido.');
+    if (!x.launcher) r.className = 'mal';
+  } catch (e) { r.className = 'mal'; r.textContent = e.message; }
+});
+async function accion(ruta, cuerpo, aviso) {
+  try { const x = await api(ruta, cuerpo === undefined ? {} : cuerpo); if (x && x.modo) E = x; avisoLocal = null; resultado = null; tareaDescartada = 0; render(); refrescar(); }
+  catch (e) { mostrarError(e.message); }
+}
+function mostrarError(m) { avisoLocal = m; renderTarea(); }
+
+// ------------------------------------------------------------------ ajustes
+function elegirModo(m) {
+  modoElegido = m;
+  $('#modoLocal').setAttribute('aria-pressed', m === 'local'); $('#modoVps').setAttribute('aria-pressed', m === 'vps');
+  $('#bloqueLocal').hidden = m !== 'local'; $('#bloqueVps').hidden = m !== 'vps';
+}
+function cargarAjustes(forzar) {
+  if (ajustesCargados && !forzar) return;
+  const a = E.ajustes;
+  $('#packDir').value = a.packDir; $('#freesmDir').value = a.freesmDir;
+  $('#vpsHost').value = a.vpsHost; $('#vpsUser').value = a.vpsUser; $('#vpsPort').value = a.vpsPort;
+  $('#remoteDir').value = a.remoteDir; $('#publicUrl').value = E.modo === 'vps' ? a.publicUrl : '';
+  elegirModo(E.modo); ajustesCargados = true; ajustesSucios = false; $('#estadoGuardar').textContent = '';
+}
+function renderAjustes() {
+  if (!ajustesCargados) cargarAjustes(true);
+  const ocupado = E.tarea.activa;
+  $('#packEstado').innerHTML = E.packOk ? '<span class="ok">Carpeta encontrada.</span>' + (E.cambios ? ' ' + E.cambios.archivosModpack + ' archivos se publican.' : '') : '<span class="mal">No existe esa carpeta.</span> Pon la carpeta del perfil de Modrinth o del modpack.';
+  $('#freesmEstado').innerHTML = E.freesmOk ? '<span class="ok">Freesm encontrado.</span> De aquí se toma el motor del juego que reciben tus amigos.' : '<span class="mal">No encuentro freesmlauncher.exe en esa carpeta.</span>';
+  $('#localInfo').textContent = E.modo === 'local' && E.configurado ? 'Activo: ' + E.publicUrl : (E.modo === 'local' ? 'Todavía no está activado.' : 'Ahora mismo publicas en tu VPS. Si cambias, se vuelve a subir todo en la próxima publicación.');
+  $('#activarLocal').disabled = ocupado || (E.modo === 'local' && E.configurado);
+  $('#guardarVps').disabled = ocupado;
+  const k = E.clavePublica;
+  $('#bloqueClave').hidden = !k; $('#clavePublica').textContent = k || '';
+  $('#reempaquetar').disabled = ocupado || !E.freesmOk; $('#resubir').disabled = ocupado;
+}
+['packDir', 'freesmDir', 'vpsHost', 'vpsUser', 'vpsPort', 'remoteDir', 'publicUrl'].forEach((id) => $('#' + id).addEventListener('input', () => { ajustesSucios = true; $('#estadoGuardar').textContent = ''; }));
+$('#modoLocal').addEventListener('click', () => elegirModo('local'));
+$('#modoVps').addEventListener('click', () => elegirModo('vps'));
+function camposAjustes() {
+  return { packDir: $('#packDir').value, freesmDir: $('#freesmDir').value, vpsHost: $('#vpsHost').value, vpsUser: $('#vpsUser').value,
+           vpsPort: $('#vpsPort').value, remoteDir: $('#remoteDir').value, publicUrl: $('#publicUrl').value };
+}
+function soloGenerales() { const c = camposAjustes(); return { packDir: c.packDir, freesmDir: c.freesmDir }; }
+$('#guardar').addEventListener('click', async () => {
+  const el = $('#estadoGuardar'); el.className = 'estadoGuardar'; el.textContent = '';
+  try {
+    // en modo local solo se guardan las rutas; los datos del VPS se guardan con su propio boton
+    E = await api('config', E.modo === 'vps' ? camposAjustes() : soloGenerales());
+    ajustesSucios = false; el.classList.add('ok'); el.textContent = 'Guardado'; escaneoInicial = false; ajustesCargados = false; cargarAjustes(true); render();
+  } catch (e) { el.classList.add('mal'); el.textContent = e.message; }
+});
+$('#activarLocal').addEventListener('click', async () => {
+  try { await api('config', soloGenerales()); await accion('modo', { modo: 'local' }); } catch (e) { mostrarError(e.message); }
+});
+$('#guardarVps').addEventListener('click', async () => {
+  try { await accion('modo', Object.assign({ modo: 'vps' }, camposAjustes())); } catch (e) { mostrarError(e.message); }
+});
+$('#copiarClave').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#clavePublica').textContent); $('#copiarClave').textContent = 'Copiada'; setTimeout(() => { $('#copiarClave').textContent = 'Copiar clave'; }, 1800); }
+  catch (e) { $('#copiarClave').textContent = 'No se pudo copiar'; }
+});
+$('#abrirModpack').addEventListener('click', () => accion('abrir', { que: 'modpack' }));
+$('#reempaquetar').addEventListener('click', () => accion('launcher-forzar'));
+$('#resubir').addEventListener('click', () => accion('resubir'));
+
+setInterval(() => { api('latido').catch(() => {}); }, 4000);
+refrescar();
+</script>
+</body>
+</html>

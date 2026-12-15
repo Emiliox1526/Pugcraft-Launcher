@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Spiced Cider</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+@font-face { font-family: 'Jersey 10'; font-weight: 400; font-display: swap; src: url(fonts/jersey-10-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 400; font-display: swap; src: url(fonts/figtree-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 600; font-display: swap; src: url(fonts/figtree-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 700; font-display: swap; src: url(fonts/figtree-latin-700-normal.woff2) format('woff2'); }
+
+:root {
+  --azul: #6b8dff; --azul-hondo: #4863d9; --azul-sombra: #26358a; --azul-tinta: #0f1c55;
+  --cacao: #2a1815; --cacao-2: #3a2420; --cacao-3: #52342d; --borde: #150b09;
+  --sidra: #e89b6d; --ambar: #df7126; --canela: #8f563b;
+  --tinta: #eef2ff; --tinta-2: #cbb8ae; --hoja: #9fcf7a; --error: #ff9a8c;
+  --px: 4px;
+  --pixel: 'Jersey 10', 'Courier New', monospace;
+  --texto: 'Figtree', 'Segoe UI', system-ui, sans-serif;
+  /* borde de pixel: cuatro sombras que dejan las esquinas "mordidas" */
+  --marco: 0 calc(var(--px) * -1) 0 0 var(--borde), 0 var(--px) 0 0 var(--borde),
+           calc(var(--px) * -1) 0 0 0 var(--borde), var(--px) 0 0 0 var(--borde);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--cacao); color: var(--tinta); font: 400 15px/1.5 var(--texto); overflow: hidden; user-select: none; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+.ventana { display: grid; grid-template-columns: 380px 1fr; height: 100vh; }
+
+/* ---------------------------------------------------------------- escenario (izquierda) */
+.escenario { background: var(--azul); display: flex; flex-direction: column; min-height: 0; }
+.taza { position: relative; width: 320px; height: 320px; margin: 52px auto 0; z-index: 2; flex: none; }
+.taza img { position: absolute; inset: 0; width: 320px; height: 320px; image-rendering: pixelated; }
+.taza .llena { clip-path: inset(var(--nivel, 0%) 0 0 0); transition: clip-path .6s steps(10); }
+.burbuja { position: absolute; width: 8px; height: 8px; background: #fff; opacity: 0; left: var(--x); top: 250px; }
+.trabajando .burbuja { animation: sube 2.6s steps(13) infinite; animation-delay: var(--d); }
+@keyframes sube { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .9; } 100% { transform: translateY(-120px); opacity: 0; } }
+
+.mesa { flex: 1; margin-top: -44px; padding: 64px 28px 24px; background: var(--azul-hondo); box-shadow: 0 calc(var(--px) * -1) 0 0 var(--azul-sombra); }
+.mesa h1 { font: 400 60px/1 var(--pixel); margin: 0 0 14px; color: #fff; text-shadow: 3px 3px 0 var(--azul-sombra); }
+.mesa p { margin: 0; color: #fff; }
+.mesa .vers { font: 400 26px/1.2 var(--pixel); }
+.mesa .nota { margin-top: 6px; font-size: 14px; color: #dbe5ff; }
+.mesa .nota.nueva { color: #fff; font-weight: 700; }
+
+/* ---------------------------------------------------------------- panel (derecha) */
+.panel { padding: 30px 36px 22px 36px; display: flex; flex-direction: column; min-height: 0; }
+.vista { display: none; min-height: 0; flex: 1; flex-direction: column; }
+.panel[data-vista="principal"] #v-principal,
+.panel[data-vista="bienvenida"] #v-bienvenida,
+.panel[data-vista="ajustes"] #v-ajustes { display: flex; }
+
+h2 { font: 400 29px/1.2 var(--pixel); margin: 0 0 10px; }
+.sub { color: var(--tinta-2); margin: 0 0 16px; max-width: 46ch; }
+
+/* quien juega */
+.quien { display: flex; align-items: center; gap: 14px; margin: 0 0 22px; min-height: 40px; }
+.quien .nombre { font: 400 29px/1 var(--pixel); color: var(--sidra); }
+.quien .rol { color: var(--tinta-2); }
+.espacio { flex: 1; }
+
+/* botones */
+.btn { background: var(--cacao-3); border: 0; height: 40px; padding: 0 18px; cursor: pointer; font-weight: 600;
+  box-shadow: var(--marco), inset 3px 3px 0 rgba(255,255,255,.14), inset -3px -3px 0 rgba(0,0,0,.28); margin: var(--px); }
+.btn:hover { background: #63403a; }
+.btn:active { transform: translateY(2px); }
+.btn:disabled { opacity: .45; cursor: default; transform: none; }
+.btn[aria-pressed="true"] { background: var(--canela); box-shadow: var(--marco), inset 3px 3px 0 rgba(0,0,0,.28), inset -3px -3px 0 rgba(255,255,255,.14); }
+.btn.suave { background: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; padding: 0 6px; height: 32px; color: var(--tinta-2); margin: 0; }
+.btn.suave:hover { color: var(--tinta); background: transparent; }
+
+.jugar { width: calc(100% - 8px); height: 68px; margin: var(--px); border: 0; cursor: pointer; background: var(--ambar); color: #1d0f0c;
+  font: 400 39px/1 var(--pixel); letter-spacing: .02em;
+  box-shadow: var(--marco), inset 4px 4px 0 #f59a52, inset -4px -8px 0 #a94f12; }
+.jugar:hover { background: #ea7f2f; }
+.jugar:active { transform: translateY(4px); box-shadow: var(--marco), inset 4px 4px 0 #a94f12, inset -4px -4px 0 #f59a52; }
+.jugar:disabled { background: var(--canela); color: #3a2018; cursor: default; transform: none;
+  box-shadow: var(--marco), inset 4px 4px 0 #a06848, inset -4px -8px 0 #6f3f29; }
+
+/* campos */
+.campo { display: block; margin: 0 0 18px; }
+.campo > span { display: block; font-weight: 600; margin-bottom: 8px; }
+.campo small { display: block; color: var(--tinta-2); margin-top: 8px; }
+input[type=text], select { width: calc(100% - 8px); margin: var(--px); height: 48px; padding: 0 14px; border: 0; background: var(--cacao-2); font-size: 18px; user-select: text;
+  box-shadow: var(--marco), inset 4px 4px 0 rgba(0,0,0,.35); }
+select { appearance: none; cursor: pointer; }
+select option { background: var(--cacao-2); }
+.error-campo { color: var(--error); min-height: 22px; margin: 4px 4px 0; font-weight: 600; }
+.fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#formAjustes { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#formAjustes .cuerpo { flex: 1; min-height: 0; overflow: auto; padding-right: 8px; }
+#formAjustes .fijas { display: flex; gap: 10px; align-items: center; padding-top: 14px; }
+
+/* estado y barra */
+.estado { min-height: 118px; margin: 0 0 14px; }
+.estado .linea { font-weight: 700; font-size: 17px; margin: 0; }
+.estado .det { color: var(--tinta-2); margin: 4px 0 0; min-height: 22px; }
+.barra { height: 24px; background: var(--cacao-2); margin: 14px 4px 10px; position: relative; overflow: hidden; box-shadow: var(--marco), inset 4px 4px 0 rgba(0,0,0,.35); }
+.barra i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--sidra) 0 12px, #b9672f 12px 16px); transition: width .4s steps(12); }
+.barra.indet i { width: 34%; animation: corre 1.5s steps(15) infinite; }
+@keyframes corre { from { margin-left: -34%; } to { margin-left: 100%; } }
+.aviso { color: var(--tinta-2); }
+.aviso.mal { color: var(--error); }
+.aviso.bien { color: var(--hoja); }
+.estado .acciones { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* novedades */
+.novedades { flex: 1; min-height: 0; overflow: auto; margin-top: 20px; padding: 0 10px 0 4px; }
+.novedades h2 { position: sticky; top: 0; background: var(--cacao); padding: 2px 0 10px; margin: 0; }
+.nov { padding: 14px 0 14px; border-top: 4px dotted var(--cacao-3); }
+.nov b { font: 400 25px/1 var(--pixel); color: var(--sidra); }
+.nov time { color: var(--tinta-2); margin-left: 10px; font-size: 13px; }
+.nov p { margin: 6px 0 0; white-space: pre-line; max-width: 62ch; }
+.nov small { color: var(--tinta-2); display: block; margin-top: 4px; }
+.novedades::-webkit-scrollbar { width: 12px; }
+.novedades::-webkit-scrollbar-track { background: var(--cacao-2); }
+.novedades::-webkit-scrollbar-thumb { background: var(--canela); border: 3px solid var(--cacao-2); }
+
+.pie { display: flex; justify-content: flex-end; padding-top: 10px; }
+
+/* sin conexion con el launcher */
+.perdido { position: fixed; inset: 0; background: rgba(21,11,9,.94); display: none; align-items: center; justify-content: center; text-align: center; padding: 40px; z-index: 10; }
+.perdido.si { display: flex; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .barra.indet i { width: 100%; opacity: .5; }
+}
+</style>
+</head>
+<body data-fase="inactivo">
+<div class="ventana">
+  <section class="escenario">
+    <div class="taza" id="taza" role="img" aria-label="Taza de sidra que se llena de color mientras avanza la descarga">
+      <img src="mug-vacia.png" alt="">
+      <img class="llena" id="llena" src="mug.png" alt="">
+      <span class="burbuja" style="--x:140px;--d:0s"></span>
+      <span class="burbuja" style="--x:176px;--d:.9s"></span>
+      <span class="burbuja" style="--x:208px;--d:1.7s"></span>
+      <span class="burbuja" style="--x:158px;--d:2.1s"></span>
+      <span class="burbuja" style="--x:228px;--d:.4s"></span>
+    </div>
+    <div class="mesa">
+      <h1>Spiced Cider</h1>
+      <p class="vers" id="vers">Versión</p>
+      <p class="nota" id="notaVers"></p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel" data-vista="principal">
+
+    <!-- primera vez -->
+    <div class="vista" id="v-bienvenida">
+      <h2>¿Cómo te llamas en el juego?</h2>
+      <p class="sub">Es el nombre que verán los demás jugadores. Podrás cambiarlo cuando quieras.</p>
+      <form id="formNombre" autocomplete="off">
+        <label class="campo">
+          <span>Nombre de jugador</span>
+          <input type="text" id="nombreBienvenida" maxlength="16" spellcheck="false" placeholder="Por ejemplo: Steve_01">
+          <small>De 3 a 16 letras, números o guion bajo (_), sin espacios.</small>
+        </label>
+        <div class="error-campo" id="errBienvenida" role="alert"></div>
+        <button class="jugar" type="submit" style="font-size:34px;height:60px">Continuar</button>
+      </form>
+      <p style="margin-top:22px"><button class="btn suave" id="tengoPremium" type="button">Tengo una cuenta de Minecraft premium</button></p>
+    </div>
+
+    <!-- principal -->
+    <div class="vista" id="v-principal">
+      <div class="quien">
+        <span class="rol" id="rol">Jugando como</span>
+        <span class="nombre" id="quienNombre"></span>
+        <span class="espacio"></span>
+        <button class="btn" id="abrirAjustes" type="button">Ajustes</button>
+      </div>
+
+      <div class="estado" aria-live="polite">
+        <p class="linea" id="lineaEstado"></p>
+        <div class="barra" id="barra" hidden><i id="relleno"></i></div>
+        <p class="det" id="detalle"></p>
+        <div class="acciones" id="acciones"></div>
+      </div>
+
+      <button class="jugar" id="jugar" type="button">Jugar</button>
+
+      <div class="novedades" id="novedades">
+        <h2>Novedades</h2>
+        <div id="listaNov"></div>
+      </div>
+    </div>
+
+    <!-- ajustes -->
+    <div class="vista" id="v-ajustes">
+      <h2>Ajustes</h2>
+      <form id="formAjustes" autocomplete="off">
+      <div class="cuerpo">
+        <div class="campo">
+          <span>Cuenta</span>
+          <div class="fila">
+            <button class="btn" type="button" id="tipoOffline" aria-pressed="true">Sin premium</button>
+            <button class="btn" type="button" id="tipoPremium" aria-pressed="false">Premium</button>
+          </div>
+        </div>
+        <label class="campo" id="campoNombre">
+          <span>Nombre de jugador</span>
+          <input type="text" id="nombreAjustes" maxlength="16" spellcheck="false">
+          <small>De 3 a 16 letras, números o guion bajo (_), sin espacios.</small>
+        </label>
+        <div class="campo" id="campoPremium" hidden>
+          <small style="margin:0 0 10px">La primera vez que abras el juego te pedirá iniciar sesión con tu cuenta de Microsoft. También puedes hacerlo ahora:</small>
+          <button class="btn" type="button" id="abrirCuentas">Iniciar sesión con Microsoft</button>
+        </div>
+        <label class="campo">
+          <span>Memoria para el juego</span>
+          <select id="ram">
+            <option value="4096">4 GB</option>
+            <option value="6144">6 GB (recomendado)</option>
+            <option value="8192">8 GB</option>
+            <option value="10240">10 GB</option>
+            <option value="12288">12 GB</option>
+          </select>
+          <small>Más memoria no siempre significa más fluidez. Déjalo en 6 GB si dudas.</small>
+        </label>
+        <div class="error-campo" id="errAjustes" role="alert"></div>
+        <div class="fila" style="margin-bottom:10px">
+          <button class="btn" type="button" id="abrirCarpeta">Abrir carpeta del juego</button>
+          <button class="btn" type="button" id="reparar">Reparar instalación</button>
+        </div>
+      </div>
+      <div class="fijas">
+        <button class="jugar" type="submit" style="width:auto;padding:0 32px;font-size:30px;height:52px">Guardar</button>
+        <button class="btn" type="button" id="cerrarAjustes">Volver</button>
+      </div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<div class="perdido" id="perdido" role="alert">
+  <div>
+    <h2>La ventana perdió la conexión</h2>
+    <p class="sub" style="margin:0 auto">Cierra esta ventana y abre Spiced Cider otra vez.</p>
+  </div>
+</div>
+
+<script>
+'use strict';
+const TOKEN = '__TOKEN__';
+const $ = (s) => document.querySelector(s);
+let E = null, ajustes = false, fallos = 0, temporizador = null, tipoElegido = 'offline';
+
+async function api(ruta, cuerpo) {
+  const r = await fetch('/api/' + ruta, {
+    method: cuerpo === undefined ? 'GET' : 'POST',
+    headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' },
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo)
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Algo salió mal');
+  return j;
+}
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function programar() {
+  clearTimeout(temporizador);
+  temporizador = setTimeout(refrescar, E && E.fase === 'preparando' ? 450 : 1500);
+}
+async function refrescar() {
+  try { E = await api('estado'); fallos = 0; $('#perdido').classList.remove('si'); render(); }
+  catch (e) { if (++fallos >= 4) $('#perdido').classList.add('si'); }
+  programar();
+}
+
+function etiquetaJugar() {
+  if (E.fase === 'preparando') return 'Preparando…';
+  if (E.fase === 'jugando') return 'Jugando';
+  if (!E.instalado) return 'Instalar y jugar';
+  if (E.versionRemota && E.versionLocal && E.versionRemota !== E.versionLocal) return 'Actualizar y jugar';
+  return 'Jugar';
+}
+
+function render() {
+  document.body.dataset.fase = E.fase;
+  const vista = ajustes ? 'ajustes' : (E.primeraVez ? 'bienvenida' : 'principal');
+  $('#panel').dataset.vista = vista;
+  const trabajando = E.fase === 'preparando';
+  $('#taza').classList.toggle('trabajando', trabajando);
+
+  // taza: se llena con el avance; si no hay avance medible queda "vacía" con burbujas
+  let nivel = 0;
+  if (trabajando) nivel = E.pct >= 0 ? 97 - E.pct * 0.97 : 97;
+  else if (E.fase === 'error') nivel = 97;
+  $('#llena').style.setProperty('--nivel', nivel + '%');
+
+  // izquierda
+  $('#vers').textContent = E.versionLocal ? 'Versión ' + E.versionLocal : (E.versionRemota ? 'Versión ' + E.versionRemota : 'Versión');
+  const nota = $('#notaVers'); nota.className = 'nota'; nota.textContent = '';
+  if (E.fase === 'preparando') nota.textContent = 'Un momento, estamos preparando todo.';
+  else if (!E.instalado) nota.textContent = 'Todavía no está instalado.';
+  else if (E.versionRemota && E.versionLocal !== E.versionRemota) { nota.textContent = 'Hay una versión nueva: ' + E.versionRemota + '.'; nota.classList.add('nueva'); }
+  else if (E.servidorOk === false) nota.textContent = 'Sin conexión: se abrirá la versión que ya tienes.';
+  else nota.textContent = 'Estás al día.';
+
+  if (vista === 'principal') renderPrincipal();
+  if (vista === 'bienvenida' && document.activeElement !== $('#nombreBienvenida') && !$('#nombreBienvenida').dataset.tocado) $('#nombreBienvenida').focus();
+}
+
+function renderPrincipal() {
+  const prem = E.tipo === 'premium';
+  $('#rol').textContent = prem ? 'Cuenta premium' : 'Jugando como';
+  $('#quienNombre').textContent = prem ? '' : E.nombre;
+  const b = $('#jugar');
+  b.textContent = etiquetaJugar();
+  b.disabled = (E.fase === 'preparando' || E.fase === 'jugando');
+
+  const linea = $('#lineaEstado'), det = $('#detalle'), barra = $('#barra'), acc = $('#acciones');
+  barra.hidden = true; acc.innerHTML = ''; det.className = 'det'; det.textContent = '';
+  if (E.fase === 'preparando') {
+    linea.textContent = E.texto || 'Preparando';
+    det.textContent = E.detalle || '';
+    barra.hidden = false;
+    const indet = !(E.pct >= 0);
+    barra.classList.toggle('indet', indet);
+    $('#relleno').style.width = indet ? '' : Math.max(2, E.pct) + '%';
+    acc.innerHTML = '<button class="btn" id="cancelar" type="button">Cancelar</button>';
+    $('#cancelar').onclick = async () => { await api('cancelar', {}); refrescar(); };
+  } else if (E.fase === 'jugando') {
+    linea.textContent = 'Minecraft está abierto';
+    det.textContent = 'Puedes cerrar esta ventana: el juego sigue abierto.';
+  } else if (E.fase === 'error') {
+    linea.textContent = E.texto || 'Algo salió mal';
+    det.className = 'det aviso mal'; det.textContent = E.error || '';
+    acc.innerHTML = '<button class="btn" id="reintentar" type="button">Reintentar</button><button class="btn" id="copiar" type="button">Copiar detalles</button>';
+    $('#reintentar').onclick = jugar;
+    $('#copiar').onclick = async () => { try { await navigator.clipboard.writeText('Spiced Cider - ' + (E.error || '') + ' - versión ' + (E.versionLocal || '-')); $('#copiar').textContent = 'Copiado'; } catch (e) { $('#copiar').textContent = 'No se pudo copiar'; } };
+  } else {
+    if (E.servidorOk === false && !E.instalado) { linea.textContent = 'No hay conexión con el servidor.'; det.className = 'det aviso mal'; det.textContent = 'Revisa tu internet o avisa a quien administra el servidor.'; }
+    else if (E.servidorOk === false) { linea.textContent = 'Sin conexión con el servidor.'; det.textContent = 'Se abrirá la versión que ya tienes instalada.'; }
+    else if (!E.instalado) { linea.textContent = 'Listo para instalar.'; det.textContent = 'La primera vez se descarga todo; puede tardar un rato.'; }
+    else if (E.versionRemota && E.versionLocal !== E.versionRemota) { linea.textContent = 'Hay una actualización disponible.'; det.textContent = 'Se descarga sola al pulsar Jugar.'; }
+    else { linea.textContent = 'Todo listo.'; det.textContent = 'Si hay cambios nuevos, se descargan solos antes de abrir el juego.'; }
+  }
+
+  const lista = $('#listaNov');
+  if (!E.novedades || !E.novedades.length) lista.innerHTML = '<p class="aviso" style="margin:8px 0">' + (E.servidorOk === false ? 'No se pudieron cargar las novedades.' : 'Aún no hay novedades.') + '</p>';
+  else lista.innerHTML = E.novedades.map((n) => '<div class="nov"><b>' + esc(n.version) + '</b><time>' + esc(n.fecha) + '</time>' +
+      (n.mensaje ? '<p>' + esc(n.mensaje) + '</p>' : '') + (n.resumen ? '<small>' + esc(n.resumen) + '</small>' : '') + '</div>').join('');
+}
+
+async function jugar() {
+  try { E = await api('jugar', {}); render(); refrescar(); }
+  catch (e) { E.fase = 'error'; E.texto = 'No se pudo empezar'; E.error = e.message; render(); }
+}
+
+// ---- nombre (primera vez)
+$('#formNombre').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('#errBienvenida').textContent = '';
+  try { E = await api('config', { nombre: $('#nombreBienvenida').value, tipo: 'offline' }); render(); }
+  catch (e) { $('#errBienvenida').textContent = e.message; }
+});
+$('#nombreBienvenida').addEventListener('input', (e) => { e.target.dataset.tocado = '1'; });
+$('#tengoPremium').addEventListener('click', async () => {
+  try { E = await api('config', { tipo: 'premium' }); render(); } catch (e) { $('#errBienvenida').textContent = e.message; }
+});
+
+// ---- ajustes
+function elegirTipo(t) {
+  tipoElegido = t;
+  $('#tipoOffline').setAttribute('aria-pressed', t === 'offline');
+  $('#tipoPremium').setAttribute('aria-pressed', t === 'premium');
+  $('#campoNombre').hidden = t === 'premium';
+  $('#campoPremium').hidden = t !== 'premium';
+}
+$('#abrirAjustes').addEventListener('click', () => {
+  ajustes = true; $('#errAjustes').textContent = '';
+  $('#nombreAjustes').value = E.nombre || ''; $('#ram').value = String(E.ramMB);
+  if (![...$('#ram').options].some((o) => o.value === String(E.ramMB))) { const o = new Option((E.ramMB / 1024) + ' GB', E.ramMB); $('#ram').add(o); $('#ram').value = String(E.ramMB); }
+  elegirTipo(E.tipo); render();
+});
+$('#cerrarAjustes').addEventListener('click', () => { ajustes = false; render(); });
+$('#tipoOffline').addEventListener('click', () => elegirTipo('offline'));
+$('#tipoPremium').addEventListener('click', () => elegirTipo('premium'));
+$('#formAjustes').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); $('#errAjustes').textContent = '';
+  try {
+    E = await api('config', { nombre: $('#nombreAjustes').value, tipo: tipoElegido, ramMB: parseInt($('#ram').value, 10) });
+    ajustes = false; render();
+  } catch (e) { $('#errAjustes').textContent = e.message; }
+});
+$('#abrirCarpeta').addEventListener('click', () => api('carpeta', {}).catch((e) => { $('#errAjustes').textContent = e.message; }));
+$('#abrirCuentas').addEventListener('click', () => api('freesm', {}).catch((e) => { $('#errAjustes').textContent = e.message; }));
+$('#reparar').addEventListener('click', async () => {
+  try { E = await api('reparar', {}); ajustes = false; render(); refrescar(); } catch (e) { $('#errAjustes').textContent = e.message; }
+});
+$('#jugar').addEventListener('click', jugar);
+
+setInterval(() => { api('latido').catch(() => {}); }, 4000);
+refrescar();
+</script>
+</body>
+</html>

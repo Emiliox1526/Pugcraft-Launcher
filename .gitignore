@@ -1,0 +1,31 @@
+# Lista blanca: todo se ignora salvo el codigo del proyecto. Asi nunca se suben
+# por error la cuenta del juego, la configuracion, las claves, el modpack ni el estado.
+/*
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/README.md
+!/CHANGELOG.md
+!/TERCEROS.md
+!/GUIA-ADMIN.md
+!/GUIA-JUGADORES.md
+!/SERVIDOR-LOCAL.bat
+!/pruebas/
+!/vps/
+!/admin/
+/admin/*
+!/admin/ADMIN.bat
+!/admin/ADMIN-CONSOLA.bat
+!/admin/admin.ps1
+!/admin/serve.ps1
+!/admin/origenes.json
+!/admin/panel/
+!/admin/jugadores/
+# nunca, aunque aparezcan dentro de una carpeta permitida
+servidor.json
+accounts.json
+*.zip
+*.pem
+*.key
+*.tmp
+*.part

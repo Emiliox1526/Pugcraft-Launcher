@@ -1,0 +1,103 @@
+# Spiced Cider: guía de administrador
+
+Tú editas el modpack como siempre, en tu carpeta de Modrinth. Cuando quieras mandar una actualización abres **ADMIN.bat**, escribes qué cambió y pulsas **Publicar**. Tus amigos la reciben sola la próxima vez que pulsen Jugar.
+
+## Qué hay en esta carpeta
+
+| Archivo | Para qué |
+|---|---|
+| `admin/ADMIN.bat` | Abre el panel de administrador (doble clic) |
+| `admin/ADMIN-CONSOLA.bat` | Lo mismo pero en una consola, por si el panel no abre |
+| `admin/panel/` | La ventana del panel |
+| `admin/admin.ps1` | El motor que publica (lo usa el panel) |
+| `admin/jugadores/` | El launcher de tus amigos (ventana, botón Jugar, actualizaciones) |
+| `admin/FreesmLauncher/` | El motor del juego que ya tienes funcionando; de aquí salen Freesm y Java para tus amigos |
+| `admin/bin/` | packwiz-installer, el que descarga el pack |
+| `vps/instalar-vps.sh` | Prepara el VPS, se ejecuta una sola vez |
+
+Todo lo que genera el panel (hashes, historial, avisos) se guarda en `admin/estado/`.
+
+## El panel
+
+**Publicar.** Compara tu carpeta del modpack con lo último que publicaste y lista lo que cambió: archivos nuevos, cambiados y los que se quitarán a tus jugadores. Escribe un mensaje corto (lo verán tus jugadores en Novedades) y pulsa **Publicar**. Si quieres un número de versión distinto al que sugiere, pulsa «Elegir otro número».
+
+**Historial.** Todo lo publicado, con su mensaje.
+
+**Jugadores.**
+- *Paquete para tus amigos:* crea `Spiced Cider - jugadores.zip` (unos 200 KB). Se lo pasas a tus amigos.
+- *Servidor:* en modo de prueba, enciende o apaga el servidor local. Con VPS, comprueba la conexión.
+- *Probar como un amigo:* abre el launcher con una instalación aparte, como si entrara alguien nuevo. No toca tu juego.
+- *Launcher en el servidor:* sube el launcher y sus herramientas (también se sube solo al publicar).
+
+**Ajustes.** Carpeta del modpack, dónde se publica (este PC o un VPS) y datos del VPS.
+
+## Probar primero en tu PC (sin VPS)
+
+1. Abre **ADMIN.bat**. Si el punto naranja aparece en Ajustes, entra y pulsa **Usar el modo de prueba**.
+2. En **Publicar** pulsa **Publicar** con el mensaje «primera versión». Copia todo el pack a `admin/web`; la primera vez tarda un rato.
+3. En **Jugadores** pulsa **Probar como un amigo**. Se abre el launcher de los jugadores: pon un nombre, pulsa Instalar y jugar, y espera. La primera vez descarga Java, Freesm y los mods desde tu propio PC.
+4. Prueba una actualización: cambia o quita un mod en tu carpeta de Modrinth, publica, y vuelve a pulsar Jugar en la ventana de prueba. Debe bajar solo lo que cambió.
+
+## Con VPS
+
+### Paso 1: la clave (en tu PC, una vez)
+
+En **Ajustes** elige **En un VPS** y pulsa **Guardar y probar conexión** sin rellenar nada. Se crea la clave y aparece su texto (`ssh-ed25519 ...`). Pulsa **Copiar clave**.
+
+Si dice que no encuentra `ssh`, activa **Cliente OpenSSH** en Configuración de Windows > Aplicaciones > Características opcionales.
+
+### Paso 2: preparar el VPS (una vez)
+
+Necesitas un VPS con Ubuntu o Debian y acceso como root.
+
+1. Sube `vps/instalar-vps.sh` al VPS.
+2. Ejecútalo con tu clave entre comillas:
+   ```
+   sudo bash instalar-vps.sh "ssh-ed25519 AAAA... cider-admin"
+   ```
+3. Al final imprime la **URL pública**, la **carpeta** y el usuario `cider`.
+
+La URL lleva una parte secreta al azar. Funciona como contraseña del pack: compártela solo con tus amigos. Si vuelves a ejecutar el script, la URL no cambia.
+
+### Paso 3: terminar los Ajustes
+
+En **Ajustes > En un VPS** rellena la IP, la carpeta y la dirección pública y pulsa **Guardar y probar conexión**. Debe decir «Conexión correcta».
+
+### Paso 4: publicar y repartir
+
+1. **Publicar**. La primera subida es de todo el pack (y del launcher, unos 120 MB); después solo sube lo que cambió.
+2. **Jugadores > Crear paquete**, y pasa el zip resultante a tus amigos.
+
+Al cambiar de modo (este PC / VPS) la próxima publicación vuelve a subir todo. Hay que crear de nuevo el paquete, porque lleva la dirección del servidor.
+
+## Cómo reciben tus amigos las cosas
+
+- **Cambios del modpack:** al pulsar Jugar, el launcher compara con el servidor y baja solo lo que cambió.
+- **Cambios del launcher** (ventana, correcciones): cada vez que lo abren se actualiza solo desde el servidor. No hay que reenviar el zip.
+- **Java y Freesm:** se instalan solos la primera vez, desde tu servidor. Tus amigos no tienen que instalar nada.
+
+## Qué se publica del modpack
+
+Lo que está en `Include` dentro de `admin/admin-config.json`: `mods`, `config`, `defaultconfigs`, `resourcepacks`, `shaderpacks` y `options.txt`.
+
+- No se publican los jars `.disabled`, `config/spark` ni los `.log`/`.bak` (lista `Exclude`).
+- Nunca se tocan los mundos, capturas ni logs de tus amigos.
+- `options.txt` solo se instala la primera vez (lista `Preserve`). Así cada amigo conserva sus teclas y ajustes de gráficos.
+
+## Cambiar la versión de NeoForge
+
+Cambia `NeoForge` en `admin/admin-config.json` y publica. El instalador actualiza la versión de NeoForge en la instancia de cada amigo.
+
+## Si algo sale mal
+
+- **La subida falla:** los jugadores siguen viendo la versión anterior (el índice se publica al final). Pulsa Publicar otra vez.
+- **Quieres volver atrás:** restaura tus archivos y publica de nuevo. El pack queda igual que tu carpeta.
+- **Perdiste la carpeta `estado/`:** en Ajustes > Avanzado pulsa **Volver a subir todo** y publica.
+- **Cambiaste el Java o Freesm de `FreesmLauncher`:** en Ajustes > Avanzado pulsa **Volver a empaquetar Java y Freesm**.
+- **El panel no abre:** usa `ADMIN-CONSOLA.bat`, y mira `admin/estado/panel-error.txt`.
+- **El VPS está caído:** a tus amigos el launcher les dice que no hay conexión y abre la versión que ya tienen instalada.
+
+## Más adelante
+
+- El servidor de Minecraft en el VPS, que usará este mismo pack.
+- Cuentas no premium con contraseña: un servidor de autenticación como Drasl, que Freesm soporta.
