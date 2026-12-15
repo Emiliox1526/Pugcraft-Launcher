@@ -15,6 +15,22 @@ function Show-Error([string]$m) {
     } catch { }
 }
 
+# La primera vez, si la carpeta no trae servidor.json, pide la direccion y la guarda.
+function Request-Servidor([string]$sj) {
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    $texto = 'Pega la dirección del servidor que te pasó el administrador:'
+    $valor = ''
+    while ($true) {
+        $valor = ([Microsoft.VisualBasic.Interaction]::InputBox($texto, 'Spiced Cider', $valor)).Trim().TrimEnd('/')
+        if (-not $valor) { return '' }
+        if ($valor -notmatch '^https?://[^\s"]+$') { $texto = 'Esa dirección no es válida. Debe empezar por http:// o https://'; continue }
+        try { [void](Get-Bytes "$valor/pack.toml" 10000) }
+        catch { $texto = 'No encontré el modpack en esa dirección. Revisa que esté completa y que tengas internet.'; continue }
+        [System.IO.File]::WriteAllText($sj, (ConvertTo-Json -InputObject ([ordered]@{ url = $valor })), $Utf8)
+        return $valor
+    }
+}
+
 function Get-Bytes([string]$url, [int]$ms) {
     $rq = [System.Net.HttpWebRequest]::Create("$url$(if ($url.Contains('?')) { '&' } else { '?' })_=$([DateTime]::UtcNow.Ticks)")
     $rq.Timeout = $ms; $rq.ReadWriteTimeout = $ms; $rq.UserAgent = 'SpicedCider-Arranque'
@@ -51,7 +67,7 @@ try { $tengo = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexExcepti
 if (-not $tengo) { exit 0 }
 try {
     $sj = Join-Path $Raiz 'servidor.json'
-    if (-not (Test-Path -LiteralPath $sj)) { throw 'Falta el archivo servidor.json. Vuelve a extraer la carpeta completa.' }
+    if (-not (Test-Path -LiteralPath $sj) -and -not (Request-Servidor $sj)) { return }
     $url = ([string]((Get-Content -LiteralPath $sj -Raw -Encoding UTF8 | ConvertFrom-Json).url)).TrimEnd('/')
     try { Update-App $url } catch { }
     if ($SoloActualizar) { return }

@@ -11,8 +11,8 @@ Tú editas el modpack como siempre, en tu carpeta de Modrinth. Cuando quieras ma
 | `admin/panel/` | La ventana del panel |
 | `admin/admin.ps1` | El motor que publica (lo usa el panel) |
 | `admin/jugadores/` | El launcher de tus amigos (ventana, botón Jugar, actualizaciones) |
-| `admin/FreesmLauncher/` | El motor del juego que ya tienes funcionando; de aquí salen Freesm y Java para tus amigos |
-| `admin/bin/` | packwiz-installer, el que descarga el pack |
+| `admin/FreesmLauncher/` | Opcional. Si pones aquí tu propio Freesm, de aquí salen Freesm y Java para tus amigos; si no, se descargan las versiones oficiales |
+| `admin/bin/` | Freesm, Java y packwiz-installer listos para repartir (se crea solo) |
 | `vps/instalar-vps.sh` | Prepara el VPS, se ejecuta una sola vez |
 
 Todo lo que genera el panel (hashes, historial, avisos) se guarda en `admin/estado/`.
@@ -66,7 +66,7 @@ En **Ajustes > En un VPS** rellena la IP, la carpeta y la dirección pública y 
 ### Paso 4: publicar y repartir
 
 1. **Publicar**. La primera subida es de todo el pack (y del launcher, unos 120 MB); después solo sube lo que cambió.
-2. **Jugadores > Crear paquete**, y pasa el zip resultante a tus amigos.
+2. **Jugadores > Crear paquete**, y pasa el zip resultante a tus amigos. Ya lleva la dirección del servidor. También pueden bajar el launcher desde GitHub y pegar la dirección pública la primera vez.
 
 Al cambiar de modo (este PC / VPS) la próxima publicación vuelve a subir todo. Hay que crear de nuevo el paquete, porque lleva la dirección del servidor.
 
@@ -88,12 +88,16 @@ Lo que está en `Include` dentro de `admin/admin-config.json`: `mods`, `config`,
 
 Cambia `NeoForge` en `admin/admin-config.json` y publica. El instalador actualiza la versión de NeoForge en la instancia de cada amigo.
 
+## Actualizar el panel
+
+Descarga el nuevo `Spiced-Cider-Admin` de GitHub, cierra el panel y copia el contenido sobre tu carpeta, reemplazando archivos. Tu configuración y tu historial se conservan. Después publica, o usa **Jugadores > Launcher en el servidor**, para que tus amigos reciban el launcher nuevo.
+
 ## Si algo sale mal
 
 - **La subida falla:** los jugadores siguen viendo la versión anterior (el índice se publica al final). Pulsa Publicar otra vez.
 - **Quieres volver atrás:** restaura tus archivos y publica de nuevo. El pack queda igual que tu carpeta.
 - **Perdiste la carpeta `estado/`:** en Ajustes > Avanzado pulsa **Volver a subir todo** y publica.
-- **Cambiaste el Java o Freesm de `FreesmLauncher`:** en Ajustes > Avanzado pulsa **Volver a empaquetar Java y Freesm**.
+- **Cambiaste el Java o Freesm de `FreesmLauncher`:** en Ajustes > Avanzado pulsa **Volver a preparar Java y Freesm**.
 - **El panel no abre:** usa `ADMIN-CONSOLA.bat`, y mira `admin/estado/panel-error.txt`.
 - **El VPS está caído:** a tus amigos el launcher les dice que no hay conexión y abre la versión que ya tienen instalada.
 

@@ -345,7 +345,7 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
             <small id="freesmEstado">De aquí se toma el motor del juego que reciben tus amigos.</small>
           </label>
           <div class="fila">
-            <button class="btn" type="button" id="reempaquetar">Volver a empaquetar Java y Freesm</button>
+            <button class="btn" type="button" id="reempaquetar">Volver a preparar Java y Freesm</button>
             <button class="btn" type="button" id="resubir">Volver a subir todo</button>
           </div>
           <p class="peque" style="margin-top:6px">«Volver a subir todo» olvida lo ya publicado y sube todo en la próxima publicación. Úsalo solo si algo quedó a medias.</p>
@@ -621,13 +621,13 @@ function renderAjustes() {
   if (!ajustesCargados) cargarAjustes(true);
   const ocupado = E.tarea.activa;
   $('#packEstado').innerHTML = E.packOk ? '<span class="ok">Carpeta encontrada.</span>' + (E.cambios ? ' ' + E.cambios.archivosModpack + ' archivos se publican.' : '') : '<span class="mal">No existe esa carpeta.</span> Pon la carpeta del perfil de Modrinth o del modpack.';
-  $('#freesmEstado').innerHTML = E.freesmOk ? '<span class="ok">Freesm encontrado.</span> De aquí se toma el motor del juego que reciben tus amigos.' : '<span class="mal">No encuentro freesmlauncher.exe en esa carpeta.</span>';
+  $('#freesmEstado').innerHTML = E.freesmOk ? '<span class="ok">Freesm encontrado.</span> De aquí se toma el motor del juego que reciben tus amigos.' : 'No hay un Freesm propio en esa carpeta: se descargará la versión oficial al publicar.';
   $('#localInfo').textContent = E.modo === 'local' && E.configurado ? 'Activo: ' + E.publicUrl : (E.modo === 'local' ? 'Todavía no está activado.' : 'Ahora mismo publicas en tu VPS. Si cambias, se vuelve a subir todo en la próxima publicación.');
   $('#activarLocal').disabled = ocupado || (E.modo === 'local' && E.configurado);
   $('#guardarVps').disabled = ocupado;
   const k = E.clavePublica;
   $('#bloqueClave').hidden = !k; $('#clavePublica').textContent = k || '';
-  $('#reempaquetar').disabled = ocupado || !E.freesmOk; $('#resubir').disabled = ocupado;
+  $('#reempaquetar').disabled = ocupado; $('#resubir').disabled = ocupado;
 }
 ['packDir', 'freesmDir', 'vpsHost', 'vpsUser', 'vpsPort', 'remoteDir', 'publicUrl'].forEach((id) => $('#' + id).addEventListener('input', () => { ajustesSucios = true; $('#estadoGuardar').textContent = ''; }));
 $('#modoLocal').addEventListener('click', () => elegirModo('local'));

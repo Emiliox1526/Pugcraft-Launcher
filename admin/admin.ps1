@@ -280,32 +280,79 @@ function Get-RelFiles([string]$dir) {
     @(Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($root.Length + 1) })
 }
 
-# Crea bin\freesm.zip y bin\java.zip a partir del Freesm que ya funciona en este PC.
+# Descarga una herramienta desde su pagina oficial (origenes.json) y comprueba su SHA-256.
+function Save-Origen([string]$clave, [string]$dest) {
+    $o = (Get-Content -LiteralPath (Join-Path $Tool 'origenes.json') -Raw -Encoding UTF8 | ConvertFrom-Json).$clave
+    if (-not $o) { throw "Falta '$clave' en origenes.json." }
+    Set-Tarea "Descargando $($o.nombre)" -1; Say "Descargando $($o.nombre)..."
+    $part = "$dest.part"
+    $wc = New-Object System.Net.WebClient
+    try { $wc.DownloadFile([string]$o.url, $part) }
+    catch {
+        Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+        throw "No pude descargar $($o.nombre). Revisa tu internet y vuelve a intentarlo. ($($_.Exception.Message))"
+    } finally { $wc.Dispose() }
+    if ((Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash -ne [string]$o.sha256) {
+        Remove-Item -LiteralPath $part -Force
+        throw "La descarga de $($o.nombre) no coincide con la esperada. Vuelve a intentarlo."
+    }
+    Move-Item -LiteralPath $part -Destination $dest -Force
+}
+
+# Copia un .zip quitando su carpeta superior (jdk-21.../bin/java.exe pasa a bin/java.exe).
+function Convert-ZipSinRaiz([string]$origen, [string]$destino) {
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    if (Test-Path -LiteralPath $destino) { Remove-Item -LiteralPath $destino -Force }
+    $in = [System.IO.Compression.ZipFile]::OpenRead($origen)
+    $fs = [System.IO.File]::Create($destino)
+    $out = New-Object System.IO.Compression.ZipArchive($fs, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($e in $in.Entries) {
+            $i = $e.FullName.IndexOf('/')
+            if ($i -lt 0 -or $e.FullName.EndsWith('/')) { continue }
+            $n = $out.CreateEntry($e.FullName.Substring($i + 1), [System.IO.Compression.CompressionLevel]::Optimal)
+            $a = $e.Open(); $b = $n.Open()
+            try { $a.CopyTo($b) } finally { $b.Dispose(); $a.Dispose() }
+        }
+    } finally { $out.Dispose(); $fs.Dispose(); $in.Dispose() }
+}
+
+# Prepara bin\: usa el Freesm y el Java de este PC si existen; si no, los descarga.
 function Initialize-Herramientas($cfg) {
     $bin = Join-Path $Tool 'bin'
     New-Item -ItemType Directory -Force -Path $bin | Out-Null
     $fz = Join-Path $bin 'freesm.zip'; $jz = Join-Path $bin 'java.zip'
     foreach ($j in 'packwiz-installer-bootstrap.jar', 'packwiz-installer.jar') {
-        if (-not (Test-Path -LiteralPath (Join-Path $bin $j))) { throw "Falta bin\$j" }
+        $jar = Join-Path $bin $j
+        if (-not (Test-Path -LiteralPath $jar)) { Save-Origen $j $jar }
     }
     $fd = $cfg.FreesmDir
     if ($Forzar -or -not (Test-Path -LiteralPath $fz)) {
-        if (-not (Test-Path -LiteralPath (Join-Path $fd 'freesmlauncher.exe'))) { throw "No encuentro Freesm en $fd. Indica la carpeta en Ajustes." }
-        Set-Tarea 'Empaquetando el motor del juego (Freesm)' -1; Say 'Empaquetando Freesm...'
-        $lista = @()
-        foreach ($l in (Get-Content -LiteralPath (Join-Path $fd 'manifest.txt') -Encoding UTF8)) {
-            $r = $l.Trim()
-            if ($r -and (Test-Path -LiteralPath (Join-Path $fd $r) -PathType Leaf)) { $lista += $r }
-        }
-        if ($lista.Count -lt 10) { throw 'El manifest.txt de Freesm no tiene archivos validos.' }
-        New-ZipDesdeLista $fz $fd $lista
+        if (Test-Path -LiteralPath (Join-Path $fd 'freesmlauncher.exe')) {
+            Set-Tarea 'Empaquetando el motor del juego (Freesm)' -1; Say 'Empaquetando Freesm...'
+            $lista = @()
+            foreach ($l in (Get-Content -LiteralPath (Join-Path $fd 'manifest.txt') -Encoding UTF8)) {
+                $r = $l.Trim()
+                if ($r -and (Test-Path -LiteralPath (Join-Path $fd $r) -PathType Leaf)) { $lista += $r }
+            }
+            if ($lista.Count -lt 10) { throw 'El manifest.txt de Freesm no tiene archivos validos.' }
+            New-ZipDesdeLista $fz $fd $lista
+        } else { Save-Origen 'freesm' $fz }
     }
     if ($Forzar -or -not (Test-Path -LiteralPath $jz)) {
         $jd = @(Get-ChildItem -LiteralPath (Join-Path $fd 'java') -Directory -ErrorAction SilentlyContinue |
             Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'bin/javaw.exe') }) | Select-Object -First 1
-        if (-not $jd) { throw "No encuentro un Java en $fd\java. Abre Freesm una vez y lanza el juego para que lo descargue." }
-        Set-Tarea 'Empaquetando Java' -1; Say 'Empaquetando Java...'
-        New-ZipDesdeLista $jz $jd.FullName (Get-RelFiles $jd.FullName)
+        if ($jd) {
+            Set-Tarea 'Empaquetando Java' -1; Say 'Empaquetando Java...'
+            New-ZipDesdeLista $jz $jd.FullName (Get-RelFiles $jd.FullName)
+        } else {
+            $tmp = Join-Path $bin 'java-descarga.zip'
+            Save-Origen 'java' $tmp
+            Set-Tarea 'Preparando Java' -1
+            Convert-ZipSinRaiz $tmp $jz
+            Remove-Item -LiteralPath $tmp -Force
+        }
     }
 }
 

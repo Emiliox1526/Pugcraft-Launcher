@@ -1,0 +1,22 @@
+{
+  "freesm": {
+    "nombre": "Freesm Launcher 3.0.0",
+    "url": "https://github.com/FreesmTeam/FreesmLauncher/releases/download/3.0.0/FreesmLauncher-Windows-MinGW-w64-Portable-3.0.0.zip",
+    "sha256": "1fa2c908d9ea672b53065a4cff57e1bf105dd8b908948d16b8687737b34a9194"
+  },
+  "java": {
+    "nombre": "Java 21 (Eclipse Temurin 21.0.13.1+2)",
+    "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+    "sha256": "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1"
+  },
+  "packwiz-installer-bootstrap.jar": {
+    "nombre": "packwiz-installer-bootstrap 0.0.3",
+    "url": "https://github.com/packwiz/packwiz-installer-bootstrap/releases/download/v0.0.3/packwiz-installer-bootstrap.jar",
+    "sha256": "a8fbb24dc604278e97f4688e82d3d91a318b98efc08d5dbfcbcbcab6443d116c"
+  },
+  "packwiz-installer.jar": {
+    "nombre": "packwiz-installer 0.5.14",
+    "url": "https://github.com/packwiz/packwiz-installer/releases/download/v0.5.14/packwiz-installer.jar",
+    "sha256": "c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598"
+  }
+}

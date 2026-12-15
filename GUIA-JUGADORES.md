@@ -8,6 +8,8 @@ Se hace una sola vez. Después solo abres **Spiced Cider** y pulsas **Jugar**: e
 2. Abre **Spiced Cider.bat**.
    Si Windows dice «Windows protegió su PC», pulsa **Más información** y luego **Ejecutar de todas formas**.
 
+3. Si te pide la dirección del servidor, pega la que te pasó el administrador. Solo la pide la primera vez, y solo si descargaste el launcher desde GitHub.
+
 ## 2. Tu nombre
 
 La primera vez te pide un nombre de jugador (de 3 a 16 letras, números o guion bajo). Usa siempre el mismo: con él se guardan tus cosas en el servidor.
