@@ -1,5 +1,18 @@
 # Cambios
 
+## 1.2.0
+
+**Jugadores**
+
+- Un solo archivo, `Spiced-Cider.exe`: se abre y listo, sin extraer ningún zip. El acceso directo del escritorio sigue funcionando aunque borres la descarga.
+
+**Administrador**
+
+- El panel se abre con `Administrador.exe` y ya no hay archivos `.bat`.
+- En Jugadores, **Crear programa** hace un `Spiced Cider.exe` con la dirección de tu servidor dentro, listo para pasar a tus amigos.
+
+Los programas no tienen firma digital, así que Windows avisa la primera vez: **Más información** > **Ejecutar de todas formas**.
+
 ## 1.1.1
 
 - El resumen de mods también reconoce los que se publicaron antes de la 1.1.0.

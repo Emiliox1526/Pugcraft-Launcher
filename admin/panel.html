@@ -217,12 +217,12 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
       <div class="desplaza">
 
         <div class="tarjeta">
-          <h3>Paquete para tus amigos</h3>
-          <p>Una carpeta pequeña que se extrae en cualquier sitio. Dentro está <b>Spiced Cider.bat</b>: lo abren, escriben su nombre y juegan.</p>
+          <h3>Programa para tus amigos</h3>
+          <p>Un solo archivo, <b>Spiced Cider.exe</b>, con la dirección de tu servidor dentro. Lo abren, escriben su nombre y juegan.</p>
           <p class="peque" id="zipInfo"></p>
-          <p class="mal" id="zipAviso" hidden>Estás en modo de prueba: este paquete solo funciona en este PC. Para tus amigos, configura el VPS en Ajustes.</p>
+          <p class="mal" id="zipAviso" hidden>Estás en modo de prueba: este programa solo funciona en este PC. Para tus amigos, configura el VPS en Ajustes.</p>
           <div class="fila">
-            <button class="btn" type="button" id="crearZip">Crear paquete</button>
+            <button class="btn" type="button" id="crearZip">Crear programa</button>
             <button class="btn" type="button" id="mostrarZip">Mostrar en la carpeta</button>
           </div>
         </div>
@@ -333,7 +333,7 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
 <div class="perdido" id="perdido" role="alert">
   <div>
     <h2>La ventana perdió la conexión</h2>
-    <p class="sub" style="margin:0 auto">Cierra esta ventana y abre Administrador.bat otra vez.</p>
+    <p class="sub" style="margin:0 auto">Cierra esta ventana y abre Administrador.exe otra vez.</p>
   </div>
 </div>
 
@@ -385,7 +385,7 @@ function ir(v) {
 $$('.nav button').forEach((b) => b.addEventListener('click', () => ir(b.dataset.ir)));
 
 // ------------------------------------------------------------------ tira de tarea
-const NOMBRES = { publicar: 'Publicando', cambios: 'Revisando los archivos', launcher: 'Subiendo el launcher', jugadores: 'Creando el paquete', configurar: 'Probando la conexión', local: 'Activando el modo de prueba', resubir: 'Preparando', comunidad: 'Publicando para la comunidad', restaurar: 'Volviendo a la versión anterior' };
+const NOMBRES = { publicar: 'Publicando', cambios: 'Revisando los archivos', launcher: 'Subiendo el launcher', jugadores: 'Creando el programa', configurar: 'Probando la conexión', local: 'Activando el modo de prueba', resubir: 'Preparando', comunidad: 'Publicando para la comunidad', restaurar: 'Volviendo a la versión anterior' };
 function renderTarea() {
   const t = E.tarea, cont = $('#tarea');
   const barra = $('#tareaBarra'), det = $('#tareaDet');
@@ -594,7 +594,7 @@ $('#quitarWebhook').addEventListener('click', () => guardarComunidad({ webhook: 
 // ------------------------------------------------------------------ jugadores
 function renderJugadores() {
   const z = E.zip, ocupado = E.tarea.activa;
-  $('#zipInfo').textContent = z.existe ? 'Último paquete: ' + z.fecha + ' · ' + z.kb + ' KB' : 'Todavía no has creado el paquete.';
+  $('#zipInfo').textContent = z.existe ? 'Último programa: ' + z.fecha + ' · ' + z.kb + ' KB' : 'Todavía no has creado el programa.';
   $('#mostrarZip').hidden = !z.existe;
   $('#zipAviso').hidden = !(E.modo === 'local' && E.configurado);
   $('#crearZip').disabled = ocupado || !E.configurado;

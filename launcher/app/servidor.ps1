@@ -240,3 +240,32 @@ function Get-ServidorJuego([string]$dir) {
 }
 
 function Test-DirJuego([string]$dir) { $dir -match '^[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?(:\d{1,5})?$' }
+
+# ------------------------------------------------------------------ programa para los jugadores
+# Pega el launcher (arranque.ps1 + app) al final del .exe base: un solo archivo para repartir.
+# Con $Url va incluida la direccion del servidor; sin ella, el launcher la pide al abrirse.
+function New-ProgramaJugador([string]$Carpeta, [string]$Url, [string]$Salida) {
+    Add-Type -AssemblyName System.IO.Compression
+    $base = Join-Path $Carpeta 'Spiced Cider.exe'
+    foreach ($f in $base, (Join-Path $Carpeta 'arranque.ps1'), (Join-Path $Carpeta 'app\launcher.ps1')) {
+        if (-not (Test-Path -LiteralPath $f)) { throw "Falta $f. Si descargaste el código en vez de la release, ejecuta exe\compilar.ps1." }
+    }
+    $app = (Resolve-Path -LiteralPath (Join-Path $Carpeta 'app')).ProviderPath.TrimEnd('\')
+    $lista = [ordered]@{ 'arranque.ps1' = [System.IO.File]::ReadAllBytes((Join-Path $Carpeta 'arranque.ps1')) }
+    foreach ($f in [System.IO.Directory]::GetFiles($app, '*', 'AllDirectories')) {
+        $lista['app/' + $f.Substring($app.Length + 1).Replace('\', '/')] = [System.IO.File]::ReadAllBytes($f)
+    }
+    if ($Url) { $lista['servidor.json'] = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject ([ordered]@{ url = $Url.TrimEnd('/') }))) }
+    $mem = New-Object System.IO.MemoryStream
+    $za = New-Object System.IO.Compression.ZipArchive($mem, [System.IO.Compression.ZipArchiveMode]::Create, $true)
+    foreach ($n in $lista.Keys) {
+        $es = $za.CreateEntry($n).Open()
+        try { $es.Write($lista[$n], 0, $lista[$n].Length) } finally { $es.Dispose() }
+    }
+    $za.Dispose()
+    $zip = $mem.ToArray()
+    $fs = [System.IO.File]::Create($Salida)
+    try {
+        foreach ($b in [System.IO.File]::ReadAllBytes($base), $zip, [BitConverter]::GetBytes([long]$zip.Length), [System.Text.Encoding]::ASCII.GetBytes('CIDERZIP')) { $fs.Write($b, 0, $b.Length) }
+    } finally { $fs.Dispose() }
+}

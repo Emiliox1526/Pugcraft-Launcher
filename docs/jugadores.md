@@ -4,11 +4,9 @@ Se hace una sola vez. Después solo abres **Spiced Cider** y pulsas **Jugar**: e
 
 ## 1. Preparar
 
-1. Extrae la carpeta completa que te pasaron en cualquier sitio, por ejemplo en Documentos. No la abras desde dentro del zip.
-2. Abre **Spiced Cider.bat**.
+1. Abre el archivo **Spiced Cider.exe** que te pasaron. No hay que extraer nada.
    Si Windows dice «Windows protegió su PC», pulsa **Más información** y luego **Ejecutar de todas formas**.
-
-3. Si te pide la dirección del servidor, pega la que te pasó el administrador. Solo la pide la primera vez, y solo si descargaste el launcher desde GitHub.
+2. Si te pide la dirección del servidor, pega la que te pasó el administrador. Solo la pide la primera vez, y solo si descargaste el launcher desde GitHub.
 
 ## 2. Tu nombre
 
@@ -20,14 +18,15 @@ Si tienes Minecraft original, pulsa **Tengo una cuenta de Minecraft premium** y 
 
 Pulsa **Instalar y jugar**. La primera vez descarga todo (unos 1,2 GB) y tarda varios minutos: la taza se va llenando con el avance. Las siguientes veces solo baja lo que cambió, normalmente en segundos.
 
-Se crea un acceso directo **Spiced Cider** en el escritorio.
+Se crea un acceso directo **Spiced Cider** en el escritorio. Usa siempre ese: el archivo que descargaste ya lo puedes borrar.
 
 ## Problemas comunes
 
+- **Windows o el antivirus no te deja abrirlo:** el programa no tiene firma digital. Comprueba que te lo pasó quien administra el servidor. Si tu Windows 11 tiene activado el Control inteligente de aplicaciones, lo bloquea sin opción de continuar.
 - **Va lento o se cierra por memoria:** en la ventana, **Ajustes** > **Memoria para el juego**. Con 8 GB en tu PC, deja 4 o 6 GB.
 - **Dice que no hay conexión:** revisa tu internet o avisa a quien administra el servidor. Si ya lo tenías instalado, se abre la versión que tenías.
 - **No funciona y no sabes por qué:** **Ajustes** > **Crear informe**, y envía ese archivo a quien administra el servidor.
 - **No quieres entrar directo al servidor:** desactívalo en **Ajustes**.
 - **Algo quedó roto:** **Ajustes** > **Reparar instalación**. Vuelve a comprobar y bajar todos los archivos.
 - **No toques la carpeta de mods a mano:** lo que añadas o quites ahí puede deshacerse en la siguiente actualización.
-- Los datos del juego están en `%LOCALAPPDATA%\SpicedCider`. Puedes borrar esa carpeta cuando quieras para empezar de cero.
+- Los datos del juego están en `%LOCALAPPDATA%\SpicedCider`. Puedes borrar esa carpeta cuando quieras para empezar de cero; después necesitas abrir otra vez el **Spiced Cider.exe** que te pasaron.

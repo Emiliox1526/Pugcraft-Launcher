@@ -277,19 +277,23 @@ $Api = {
 function Initialize-Acceso {
     if (-not $IsWin -or $Prueba) { return }
     $cfg = Get-Cfg
-    if ($cfg.acceso) { return }
+    $exe = Join-Path $Raiz 'Spiced Cider.exe'
+    $hayExe = Test-Path -LiteralPath $exe
     try {
         $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Spiced Cider.lnk'
-        if (-not (Test-Path -LiteralPath $lnk)) {
-            $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-            $s.TargetPath = $PSExe
-            $s.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $Raiz 'arranque.ps1')`""
+        $hay = Test-Path -LiteralPath $lnk
+        # ya se creo una vez: si lo borraron no se repone, y si es de la version con .bat se cambia por el .exe
+        if ($cfg.acceso -and -not ($hay -and $hayExe)) { return }
+        $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+        if (-not $hay -or ($hayExe -and $s.TargetPath -ne $exe)) {
+            $s.TargetPath = if ($hayExe) { $exe } else { $PSExe }
+            $s.Arguments = if ($hayExe) { '' } else { "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $Raiz 'arranque.ps1')`"" }
             $s.WorkingDirectory = $Raiz
             $ico = Join-Path $App 'icono.ico'; if (Test-Path -LiteralPath $ico) { $s.IconLocation = $ico }
             $s.WindowStyle = 7; $s.Description = 'Spiced Cider'
             $s.Save()
         }
-        $cfg.acceso = $true; Save-Cfg $cfg
+        if (-not $cfg.acceso) { $cfg.acceso = $true; Save-Cfg $cfg }
     } catch { }
 }
 

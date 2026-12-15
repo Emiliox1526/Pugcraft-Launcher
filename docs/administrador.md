@@ -1,12 +1,12 @@
 # Spiced Cider: guía de administrador
 
-Tú editas el modpack como siempre, en tu carpeta de Modrinth. Cuando quieras mandar una actualización abres **Administrador.bat**, escribes qué cambió y pulsas **Publicar**. Tus amigos la reciben sola la próxima vez que pulsen Jugar.
+Tú editas el modpack como siempre, en tu carpeta de Modrinth. Cuando quieras mandar una actualización abres **Administrador.exe**, escribes qué cambió y pulsas **Publicar**. Tus amigos la reciben sola la próxima vez que pulsen Jugar.
 
 ## Qué hay en esta carpeta
 
 | Archivo | Para qué |
 |---|---|
-| `Administrador.bat` | Abre el panel (doble clic). `Administrador.bat consola` abre un menú de texto, por si el panel no abre |
+| `Administrador.exe` | Abre el panel (doble clic). `Administrador.exe consola` abre un menú de texto, por si el panel no abre |
 | `launcher/` | El launcher de tus amigos |
 | `admin/` | El programa del panel y tus datos: configuración, historial y copias |
 | `vps/instalar-vps.sh` | Prepara el VPS, se ejecuta una sola vez |
@@ -24,7 +24,7 @@ Los mods aparecen con su nombre. **Escribirlo con los cambios** redacta el mensa
 **Comunidad.** Anuncio, mantenimiento, dirección del servidor de Minecraft, Discord, página web y normas. **Publicar para todos** lo envía al momento, sin sacar una versión nueva. Para anunciar cada versión en Discord, crea un webhook en tu canal y pégalo aquí. En modo de prueba no se avisa en Discord.
 
 **Jugadores.**
-- *Paquete para tus amigos:* crea `Spiced Cider - jugadores.zip` (unos 200 KB). Se lo pasas a tus amigos.
+- *Programa para tus amigos:* crea `admin/Spiced Cider.exe`, un solo archivo con la dirección de tu servidor dentro. Pásalo por Discord o Drive; Gmail no deja enviar archivos `.exe`. No lo subas a un sitio público.
 - *Servidor:* en modo de prueba, enciende o apaga el servidor local. Con VPS, comprueba la conexión.
 - *Probar como un amigo:* abre el launcher con una instalación aparte, como si entrara alguien nuevo. No toca tu juego.
 - *Launcher en el servidor:* sube el launcher y sus herramientas (también se sube solo al publicar).
@@ -33,7 +33,7 @@ Los mods aparecen con su nombre. **Escribirlo con los cambios** redacta el mensa
 
 ## Probar primero en tu PC (sin VPS)
 
-1. Abre **Administrador.bat**. Si el punto naranja aparece en Ajustes, entra y pulsa **Usar el modo de prueba**.
+1. Abre **Administrador.exe**. Si el punto naranja aparece en Ajustes, entra y pulsa **Usar el modo de prueba**.
 2. En **Publicar** pulsa **Publicar** con el mensaje «primera versión». Copia todo el pack a `admin/web`; la primera vez tarda un rato.
 3. En **Jugadores** pulsa **Probar como un amigo**. Se abre el launcher de los jugadores: pon un nombre, pulsa Instalar y jugar, y espera. La primera vez descarga Java, Freesm y los mods desde tu propio PC.
 4. Prueba una actualización: cambia o quita un mod en tu carpeta de Modrinth, publica, y vuelve a pulsar Jugar en la ventana de prueba. Debe bajar solo lo que cambió.
@@ -66,9 +66,9 @@ En **Ajustes > En un VPS** rellena la IP, la carpeta y la dirección pública y 
 ### Paso 4: publicar y repartir
 
 1. **Publicar**. La primera subida es de todo el pack (y del launcher, unos 120 MB); después solo sube lo que cambió.
-2. **Jugadores > Crear paquete**, y pasa el zip resultante a tus amigos. Ya lleva la dirección del servidor. También pueden bajar el launcher desde GitHub y pegar la dirección pública la primera vez.
+2. **Jugadores > Crear programa**, y pasa el `.exe` resultante a tus amigos. Ya lleva la dirección del servidor. También pueden bajar el launcher desde GitHub y pegar la dirección pública la primera vez.
 
-Al cambiar de modo (este PC / VPS) la próxima publicación vuelve a subir todo. Hay que crear de nuevo el paquete, porque lleva la dirección del servidor.
+Al cambiar de modo (este PC / VPS) la próxima publicación vuelve a subir todo. Hay que crear de nuevo el programa para tus amigos, porque lleva la dirección del servidor.
 
 ## Cómo reciben tus amigos las cosas
 
@@ -99,7 +99,7 @@ Descarga el nuevo `Spiced-Cider-Admin` de GitHub, cierra el panel y copia el con
 - **A un amigo no le funciona:** pídele que pulse **Crear informe** en los Ajustes de su launcher y te mande el archivo. No incluye su usuario de Windows ni la dirección secreta.
 - **Perdiste la carpeta `estado/`:** en Ajustes > Avanzado pulsa **Volver a subir todo** y publica.
 - **Cambiaste el Java o Freesm de `FreesmLauncher`:** en Ajustes > Avanzado pulsa **Volver a preparar Java y Freesm**.
-- **El panel no abre:** usa `Administrador.bat consola`, y mira `admin/estado/panel-error.txt`.
+- **El panel no abre:** usa `Administrador.exe consola`, y mira `admin/estado/panel-error.txt`.
 - **El VPS está caído:** a tus amigos el launcher les dice que no hay conexión y abre la versión que ya tienen instalada.
 
 ## Más adelante

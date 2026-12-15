@@ -1,4 +1,5 @@
-﻿# Crea en dist\ los dos .zip de una version. Solo entra lo que esta en git.
+﻿# Crea en dist\ lo que se descarga de una version: Spiced-Cider.exe (jugadores) y
+# Spiced-Cider-Admin.zip. Solo entra lo que esta en git, mas los .exe recien compilados.
 #   powershell -ExecutionPolicy Bypass -File .github\empaquetar.ps1 -Version 1.0.0
 param([Parameter(Mandatory = $true)][string]$Version)
 $ErrorActionPreference = 'Stop'
@@ -23,16 +24,14 @@ function Copy-Lista($lista, [string]$quitar, [string]$destino) {
 }
 
 $admin = Join-Path $stage 'Spiced-Cider-Admin'
-Copy-Lista ($archivos | Where-Object { $_ -notmatch '^(\.|docs/.*\.png)' }) '' $admin
-$jug = Join-Path $stage 'Spiced-Cider-Jugadores'
-Copy-Lista ($archivos | Where-Object { $_ -like 'launcher/*' }) 'launcher/' $jug
-Copy-Item -LiteralPath (Join-Path $Raiz 'docs\jugadores.md') -Destination (Join-Path $jug 'LEEME.txt')
-foreach ($d in $admin, $jug) {
-    [System.IO.File]::WriteAllText((Join-Path $d 'VERSION.txt'), $Version)
-    Compress-Archive -Path $d -DestinationPath (Join-Path $Dist "$(Split-Path -Leaf $d)-$Version.zip")
-}
+Copy-Lista ($archivos | Where-Object { $_ -notmatch '^(\.|exe/|docs/.*\.png)' }) '' $admin
+& (Join-Path $Raiz 'exe\compilar.ps1') -Version $Version -Destino $admin
+[System.IO.File]::WriteAllText((Join-Path $admin 'VERSION.txt'), $Version)
+. (Join-Path $admin 'launcher\app\servidor.ps1')
+New-ProgramaJugador (Join-Path $admin 'launcher') '' (Join-Path $Dist 'Spiced-Cider.exe')
+Compress-Archive -Path $admin -DestinationPath (Join-Path $Dist 'Spiced-Cider-Admin.zip')
 Remove-Item -LiteralPath $stage -Recurse -Force
-Get-ChildItem -LiteralPath $Dist -Filter *.zip | ForEach-Object {
+Get-ChildItem -LiteralPath $Dist -File | ForEach-Object {
     '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
 } | Set-Content -LiteralPath (Join-Path $Dist 'SHA256SUMS.txt') -Encoding ASCII
 Get-ChildItem -LiteralPath $Dist | Select-Object Name, Length | Format-Table -AutoSize

@@ -75,7 +75,7 @@ function Get-DatosPrueba {
     if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'SpicedCiderPrueba' } else { Join-Path $Estado 'prueba-jugador' }
 }
 
-function Get-ZipPath($cfg) { Join-Path $Tool "$($cfg.PackName) - jugadores.zip" }
+function Get-ProgramaPath($cfg) { Join-Path $Tool "$($cfg.PackName).exe" }
 
 # ------------------------------------------------------------------ tareas (admin.ps1 en segundo plano)
 function Get-TareaUi {
@@ -185,7 +185,7 @@ function Get-EstadoUi {
         $servidor.activo = (Test-Puerto $puerto)
         $sp = Get-ServePid; $servidor.propio = ($servidor.activo -and $sp -gt 0 -and (Test-Vivo $sp))
     }
-    $zip = Get-ZipPath $cfg
+    $zip = Get-ProgramaPath $cfg
     $zipInfo = @{ existe = $false; ruta = $zip; kb = 0; fecha = '' }
     if (Test-Path -LiteralPath $zip) {
         $f = Get-Item -LiteralPath $zip
@@ -393,7 +393,7 @@ $Api = {
         'abrir' {
             $cfg = Get-AdminCfg
             switch ([string]$cuerpo.que) {
-                'zip'     { Open-Carpeta (Get-ZipPath $cfg) $true }
+                'zip'     { Open-Carpeta (Get-ProgramaPath $cfg) $true }
                 'modpack' { Open-Carpeta ([string]$cfg.PackDir) }
                 'admin'   { Open-Carpeta $Tool }
                 'prueba'  { Open-Carpeta (Get-DatosPrueba) }

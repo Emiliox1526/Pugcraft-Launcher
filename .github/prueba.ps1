@@ -36,6 +36,8 @@ try {
     New-Item -ItemType Directory -Force -Path $Admin | Out-Null
     foreach ($n in 'admin.ps1', 'panel.ps1', 'panel.html', 'origenes.json') { Copy-Item -LiteralPath (Join-Path $Raiz "admin\$n") -Destination $Admin }
     Copy-Item -LiteralPath (Join-Path $Raiz 'launcher') -Destination $T -Recurse
+    & (Join-Path $Raiz 'exe\compilar.ps1') -Destino $T
+    Assert (Test-Path -LiteralPath (Join-Path $T 'Administrador.exe')) 'Administrador.exe compilado'
     if ($Bin) { Copy-Item -LiteralPath $Bin -Destination (Join-Path $Admin 'bin') -Recurse }
     Set-Texto (Join-Path $Pack 'mods\uno.jar') 'mod uno'
     Set-Texto (Join-Path $Pack 'mods\dos.jar') 'mod dos'
@@ -91,9 +93,37 @@ try {
     Assert (-not (Test-Path -LiteralPath (Join-Path $Mc 'mods\tres.jar'))) 'se va el mod nuevo'
     Assert ((Get-Content -LiteralPath (Join-Path $Pack 'mods\uno.jar') -Raw) -eq 'mod uno v2') 'la carpeta del administrador no cambia'
 
-    Write-Host '== Paquete para jugadores'
+    Write-Host '== Programa para jugadores'
     Invoke-Ps $eng @('jugadores', '-Auto')
-    Assert (Test-Path -LiteralPath (Join-Path $Admin 'Spiced Cider - jugadores.zip')) 'zip creado'
+    $exe = Join-Path $T 'Descargas\programa.exe'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $exe) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $Admin 'Spiced Cider.exe') -Destination $exe
+    $antes = $env:LOCALAPPDATA; $env:LOCALAPPDATA = Join-Path $T 'local'
+    $inst = Join-Path $env:LOCALAPPDATA 'SpicedCider\launcher'
+    function Invoke-Programa([string]$ruta) {
+        $p = Start-Process -FilePath $ruta -ArgumentList '-SoloActualizar' -PassThru
+        if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'El programa no termino.' }
+        Assert ($p.ExitCode -eq 0) "$(Split-Path -Leaf $ruta) termina bien"
+    }
+    try {
+        Invoke-Programa $exe
+        Assert ((Get-Content -LiteralPath (Join-Path $inst 'servidor.json') -Raw | ConvertFrom-Json).url -eq $cfg.PublicUrl.TrimEnd('/')) 'lleva la direccion del servidor'
+        foreach ($f in [System.IO.Directory]::GetFiles($App, '*', 'AllDirectories')) {
+            $r = $f.Substring($App.Length + 1)
+            if ((Get-FileHash -LiteralPath $f).Hash -ne (Get-FileHash -LiteralPath (Join-Path $inst "app\$r")).Hash) { throw "FALLO: $r llego distinto" }
+        }
+        Assert $true 'instala el launcher completo'
+        # la copia instalada se actualiza desde el servidor y abrirla otra vez no deshace la actualizacion
+        Set-Texto (Join-Path $inst 'servidor.json') (@{ url = $Url.TrimEnd('/') } | ConvertTo-Json)
+        Add-Content -LiteralPath (Join-Path $App 'ui\base.css') -Value '/* nuevo */'
+        Invoke-Ps $eng @('launcher', '-Auto')
+        Remove-Item -LiteralPath $exe
+        Invoke-Programa (Join-Path $inst 'Spiced Cider.exe')
+        Assert ((Get-Content -LiteralPath (Join-Path $inst 'app\ui\base.css') -Raw) -match 'nuevo') 'se actualiza desde el servidor'
+        Stop-Process -Id $srv.Id -Force; $srv = $null
+        Invoke-Programa (Join-Path $inst 'Spiced Cider.exe')
+        Assert ((Get-Content -LiteralPath (Join-Path $inst 'app\ui\base.css') -Raw) -match 'nuevo') 'sin servidor conserva la actualizacion'
+    } finally { $env:LOCALAPPDATA = $antes }
     Write-Host 'TODO CORRECTO' -ForegroundColor Green
 } catch {
     $log = Join-Path $Datos 'registro.txt'

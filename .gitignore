@@ -6,7 +6,7 @@
 !/.github/
 !/README.md
 !/CHANGELOG.md
-!/Administrador.bat
+!/exe/
 !/docs/
 !/launcher/
 !/vps/
@@ -20,6 +20,7 @@
 servidor.json
 accounts.json
 *.zip
+*.exe
 *.pem
 *.key
 *.tmp

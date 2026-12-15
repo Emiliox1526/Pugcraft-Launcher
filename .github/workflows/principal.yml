@@ -1,4 +1,4 @@
-# Prueba cada cambio. Al subir una etiqueta v1.2.3 ademas crea los .zip y publica la release.
+# Prueba cada cambio. Al subir una etiqueta v1.2.3 ademas crea los programas y publica la release.
 name: Pruebas y release
 on:
   push:
@@ -39,7 +39,7 @@ jobs:
           $txt = [System.IO.File]::ReadAllText("$PWD\CHANGELOG.md").Replace("`r`n", "`n")
           $m = [regex]::Match($txt, "(?ms)^## $([regex]::Escape($version))\b[^\n]*\n(.*?)(?=^## |\z)")
           if (-not $m.Success) { throw "Falta la seccion '## $version' en CHANGELOG.md" }
-          $notas = "**Jugadores:** descarga ``Spiced-Cider-Jugadores-$version.zip``. **Administrador:** ``Spiced-Cider-Admin-$version.zip``.`n`n" + $m.Groups[1].Value.Trim()
+          $notas = "**Jugadores:** descarga ``Spiced-Cider.exe`` y ábrelo. **Administrador:** extrae ``Spiced-Cider-Admin.zip`` y abre ``Administrador.exe``.`n`n" + $m.Groups[1].Value.Trim()
           [System.IO.File]::WriteAllText("$PWD\dist\notas.md", $notas)
-          gh release create $tag "dist\Spiced-Cider-Jugadores-$version.zip" "dist\Spiced-Cider-Admin-$version.zip" dist\SHA256SUMS.txt --verify-tag --title "Spiced Cider $version" --notes-file dist\notas.md
+          gh release create $tag dist\Spiced-Cider.exe dist\Spiced-Cider-Admin.zip dist\SHA256SUMS.txt --verify-tag --title "Spiced Cider $version" --notes-file dist\notas.md
           if ($LASTEXITCODE -ne 0) { exit 1 }

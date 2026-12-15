@@ -1,10 +1,10 @@
 ﻿# Spiced Cider - motor de administrador.
-# Lo normal es usar la ventana (Administrador.bat). Desde consola tambien funciona:
+# Lo normal es usar la ventana (Administrador.exe). Desde consola tambien funciona:
 #   admin.ps1                 menu sencillo
 #   admin.ps1 cambios         muestra que se subiria, sin subir nada
 #   admin.ps1 publicar        publica los cambios (pregunta que cambio)
 #   admin.ps1 publicar -Mensaje "Nuevas armas" [-Version 1.2.0]
-#   admin.ps1 jugadores       crea el .zip para tus amigos
+#   admin.ps1 jugadores       crea el .exe para tus amigos
 #   admin.ps1 restaurar -Restaurar 1.0.0   vuelve a publicar una version guardada
 #   admin.ps1 comunidad       publica anuncio, normas y enlaces, sin cambiar de version
 #   admin.ps1 launcher        publica solo el launcher y sus herramientas
@@ -40,7 +40,7 @@ $TareaPath = Join-Path $Estado 'tarea.json'
 $TareaLog  = Join-Path $Estado 'tarea.log'
 $Utf8    = New-Object System.Text.UTF8Encoding $false
 New-Item -ItemType Directory -Force -Path $Estado | Out-Null
-. (Join-Path $Launcher 'app/servidor.ps1')    # Write-JsonAtomic, Read-JsonSafe
+. (Join-Path $Launcher 'app/servidor.ps1')    # Write-JsonAtomic, Read-JsonSafe, New-ProgramaJugador
 $script:TareaNombre = $Comando
 
 function Write-Text($path, [string]$text) {
@@ -505,42 +505,15 @@ echo LAUNCHER_OK
     Say 'Launcher de los jugadores publicado.' 'Green'
 }
 
-# .zip pequeno para tus amigos: bat + arranque + direccion del servidor + app
+# un solo .exe para tus amigos: launcher + direccion del servidor
 function Invoke-Jugadores {
     $script:TareaNombre = 'jugadores'
     $cfg = Get-Config
     if (-not $cfg.PublicUrl) { throw 'Falta la dirección del servidor. Activa el modo local o completa los datos del VPS en Ajustes.' }
-    $src = $Launcher
-    foreach ($f in 'Spiced Cider.bat', 'arranque.ps1', 'app/launcher.ps1') {
-        if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { throw "Falta launcher\$f" }
-    }
-    Set-Tarea 'Creando el paquete para los jugadores' -1
-    $stage = Join-Path $env:TEMP 'cider-jugadores'
-    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-    New-Item -ItemType Directory -Path $stage | Out-Null
-    foreach ($f in 'Spiced Cider.bat', 'arranque.ps1') { Copy-Item -LiteralPath (Join-Path $src $f) -Destination $stage }
-    Copy-Item -LiteralPath (Join-Path $src 'app') -Destination (Join-Path $stage 'app') -Recurse
-    Write-Text (Join-Path $stage 'servidor.json') (ConvertTo-Json -InputObject ([ordered]@{ url = $cfg.PublicUrl.TrimEnd('/') }))
-    $leeme = @"
-SPICED CIDER
-
-1. Extrae esta carpeta completa en cualquier sitio (por ejemplo, Documentos).
-2. Abre "Spiced Cider.bat".
-   Si Windows muestra "Windows protegió su PC", pulsa "Más información" y luego "Ejecutar de todas formas".
-3. Escribe tu nombre de jugador y pulsa Jugar.
-
-La primera vez se descarga todo y tarda un rato. Después, cada vez que pulses Jugar se
-descargan solas las novedades antes de abrir el juego.
-
-Los datos del juego se guardan en %LOCALAPPDATA%\SpicedCider. Puedes borrar esta carpeta
-cuando quieras: no se pierde nada. Se crea un acceso directo "Spiced Cider" en el escritorio.
-"@
-    Write-Text (Join-Path $stage 'LEEME.txt') ($leeme.Replace("`r`n", "`n"))
-    $rels = Get-RelFiles $stage
-    $zip = Join-Path $Tool "$($cfg.PackName) - jugadores.zip"
-    New-ZipDesdeLista $zip $stage $rels
-    Remove-Item -LiteralPath $stage -Recurse -Force
-    Say "Creado: $zip" 'Green'
+    Set-Tarea 'Creando el programa para los jugadores' -1
+    $exe = Join-Path $Tool "$($cfg.PackName).exe"
+    New-ProgramaJugador $Launcher $cfg.PublicUrl $exe
+    Say "Creado: $exe" 'Green'
     Say 'Pásaselo a tus amigos. Si cambias de servidor, vuelve a crearlo.'
 }
 
@@ -950,7 +923,7 @@ function Show-Menu {
         Write-Host "=== $($cfg.PackName) admin  (versión publicada: $($cfg.Version), modo: $($cfg.Mode)) ===" -ForegroundColor Cyan
         Write-Host '1) Ver cambios sin publicar'
         Write-Host '2) Publicar actualización'
-        Write-Host '3) Crear paquete para jugadores'
+        Write-Host '3) Crear el programa para los jugadores'
         Write-Host '4) Modo local de prueba'
         Write-Host '5) Configurar VPS y clave'
         Write-Host '6) Volver a una versión anterior'
