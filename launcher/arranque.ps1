@@ -1,4 +1,4 @@
-﻿# arranque.ps1 - punto de entrada de Spiced Cider.
+﻿# arranque.ps1 - punto de entrada de Pugcraft.
 # 1) Evita abrir dos launchers a la vez.  2) Actualiza la carpeta "app" desde el servidor
 # (si hay conexion).  3) Abre la ventana.  Este archivo casi nunca cambia.
 param([switch]$SoloActualizar)
@@ -11,7 +11,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 function Show-Error([string]$m) {
     try {
         Add-Type -AssemblyName System.Windows.Forms
-        [void][System.Windows.Forms.MessageBox]::Show($m, 'Spiced Cider', 'OK', 'Error')
+        [void][System.Windows.Forms.MessageBox]::Show($m, 'Pugcraft', 'OK', 'Error')
     } catch { }
 }
 
@@ -21,7 +21,7 @@ function Request-Servidor([string]$sj) {
     $texto = 'Pega la dirección del servidor que te pasó el administrador:'
     $valor = ''
     while ($true) {
-        $valor = ([Microsoft.VisualBasic.Interaction]::InputBox($texto, 'Spiced Cider', $valor)).Trim().TrimEnd('/')
+        $valor = ([Microsoft.VisualBasic.Interaction]::InputBox($texto, 'Pugcraft', $valor)).Trim().TrimEnd('/')
         if (-not $valor) { return '' }
         if ($valor -notmatch '^https?://[^\s"]+$') { $texto = 'Esa dirección no es válida. Debe empezar por http:// o https://'; continue }
         try { [void](Get-Bytes "$valor/pack.toml" 10000) }
@@ -33,7 +33,7 @@ function Request-Servidor([string]$sj) {
 
 function Get-Bytes([string]$url, [int]$ms) {
     $rq = [System.Net.HttpWebRequest]::Create("$url$(if ($url.Contains('?')) { '&' } else { '?' })_=$([DateTime]::UtcNow.Ticks)")
-    $rq.Timeout = $ms; $rq.ReadWriteTimeout = $ms; $rq.UserAgent = 'SpicedCider-Arranque'
+    $rq.Timeout = $ms; $rq.ReadWriteTimeout = $ms; $rq.UserAgent = 'Pugcraft-Arranque'
     $rq.Proxy = [System.Net.WebRequest]::GetSystemWebProxy()
     $rs = $rq.GetResponse()
     try {
@@ -61,7 +61,7 @@ function Update-App([string]$url) {
     }
 }
 
-$mutex = New-Object System.Threading.Mutex($false, 'Local\SpicedCiderLauncher')
+$mutex = New-Object System.Threading.Mutex($false, 'Local\PugcraftLauncher')
 $tengo = $false
 try { $tengo = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
 if (-not $tengo) { exit 0 }
@@ -75,11 +75,11 @@ try {
 } catch {
     $msg = $_.Exception.Message
     try {
-        $dir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'SpicedCider' } else { $Raiz }
+        $dir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Pugcraft' } else { $Raiz }
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::AppendAllText((Join-Path $dir 'arranque.txt'), ("{0:yyyy-MM-dd HH:mm:ss}  {1}`r`n" -f (Get-Date), $msg), $Utf8)
     } catch { }
-    Show-Error "No se pudo abrir Spiced Cider.`r`n`r`n$msg"
+    Show-Error "No se pudo abrir Pugcraft.`r`n`r`n$msg"
 } finally {
     try { $mutex.ReleaseMutex() } catch { }
 }

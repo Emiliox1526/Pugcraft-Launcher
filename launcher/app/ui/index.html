@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Spiced Cider</title>
+<title>Pugcraft</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="base.css">
@@ -10,27 +10,27 @@
 .ventana { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100vh; }
 
 /* barra lateral: cuenta, secciones y ajustes */
-.lateral { background: #1e110f; display: flex; flex-direction: column; min-height: 0; position: relative; z-index: 6; }
+.lateral { background: #17181a; display: flex; flex-direction: column; min-height: 0; position: relative; z-index: 6; }
 .cuenta { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 16px 14px; border: 0; background: none; text-align: left; cursor: pointer; }
-.cuenta:hover, .cuenta[aria-expanded="true"] { background: var(--cacao-2); }
-.cuenta svg.cara { width: 36px; height: 36px; flex: none; }
+.cuenta:hover, .cuenta[aria-expanded="true"] { background: var(--panel); }
+.cuenta svg.cara { border-radius: 6px; width: 36px; height: 36px; flex: none; }
 .cuenta b, .cuenta small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cuenta b { font-size: 15.5px; line-height: 1.25; } .cuenta small { font-size: 12.5px; }
 .cuenta > span { flex: 1; min-width: 0; }
 .flecha { width: 13px; height: 8px; flex: none; fill: var(--tinta-2); }
 [aria-expanded="true"] > .flecha { transform: scaleY(-1); }
-.menu { position: absolute; z-index: 8; background: var(--cacao-2); box-shadow: var(--marco), 0 14px 0 -4px rgba(0,0,0,.25); padding: 6px 0; }
+.menu { border-radius: var(--radio); overflow: hidden; position: absolute; z-index: 8; background: var(--panel); box-shadow: var(--sombra); padding: 6px 0; }
 .menu button { display: block; width: 100%; padding: 9px 16px; border: 0; background: none; text-align: left; cursor: pointer; }
-.menu button:hover:not(:disabled) { background: var(--cacao-3); }
+.menu button:hover:not(:disabled) { background: var(--relieve); }
 .menu button:disabled { opacity: .55; cursor: default; }
 .menu button b, .menu button small { display: block; }
-.menu button[aria-checked="true"] { box-shadow: inset 4px 0 0 var(--ambar); }
+.menu button[aria-checked="true"] { box-shadow: inset 4px 0 0 var(--acento); }
 #menuCuenta { top: 72px; left: 12px; width: 248px; }
 .nav { display: flex; flex-direction: column; flex: 1; padding: 10px 0 12px; }
 .nav button { display: flex; align-items: center; gap: 14px; padding: 10px 16px; min-height: 56px; border: 0; background: none; text-align: left; cursor: pointer; font-size: 16px; position: relative; }
-.nav button:hover { background: var(--cacao-2); }
-.nav button[aria-current="page"] { font-weight: 700; background: var(--cacao); }
-.nav button[aria-current="page"]::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; background: #fff; }
+.nav button:hover { background: var(--panel); }
+.nav button[aria-current="page"] { font-weight: 700; background: var(--fondo); }
+.nav button[aria-current="page"]::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 3px 3px 0; background: #fff; }
 .nav .ico { width: 36px; height: 36px; flex: none; image-rendering: pixelated; }
 .nav small { display: block; font-size: 12.5px; font-weight: 400; line-height: 1.2; }
 
@@ -39,41 +39,38 @@
 .seccion { display: none; flex-direction: column; flex: 1; min-height: 0; }
 .zona[data-sec="modpack"] #s-modpack, .zona[data-sec="servidor"] #s-servidor, .zona[data-sec="ajustes"] #s-ajustes { display: flex; }
 .cabecera { display: flex; align-items: flex-end; padding: 14px 26px 0; flex: none; }
-.cabecera h1 { font: 400 25px/1 var(--pixel); margin: 0 0 4px; }
+.cabecera h1 { font: 700 19px/1.1 var(--texto); margin: 0 0 4px; }
 .pestanas { display: flex; gap: 30px; }
 .pestana { border: 0; background: none; padding: 5px 0 11px; cursor: pointer; font-size: 16px; color: var(--tinta-2); position: relative; }
 .pestana:hover { color: var(--tinta); }
 .pestana[aria-selected="true"] { color: var(--tinta); font-weight: 700; }
-.pestana[aria-selected="true"]::after { content: ''; position: absolute; left: 0; right: 0; margin: auto; bottom: 0; width: 26px; height: 4px; background: var(--ambar); }
+.pestana[aria-selected="true"]::after { content: ''; position: absolute; left: 0; right: 0; margin: auto; bottom: 0; width: 26px; height: 3px; border-radius: 2px; background: var(--acento); }
 .letrero { margin: 0 0 12px auto; display: flex; align-items: center; gap: 10px; border: 0; background: none; cursor: pointer; padding: 4px 0; font-weight: 600; }
 .letrero:hover { text-decoration: underline; text-underline-offset: 4px; }
-.letrero i { width: 12px; height: 12px; background: #8d766c; box-shadow: 0 0 0 3px #1e110f; }
+.letrero i { width: 10px; height: 10px; border-radius: 50%; background: #7c8087; }
 .letrero.on i { background: #8fe066; } .letrero.mal i { background: #ff8a78; }
 
 /* portada y boton */
-.hoja { flex: 1; min-height: 0; overflow: auto; background: #35211d; }
+.hoja { flex: 1; min-height: 0; overflow: auto; background: #26272a; }
 .hoja::-webkit-scrollbar, .pagina::-webkit-scrollbar { width: 12px; }
-.hoja::-webkit-scrollbar-track, .pagina::-webkit-scrollbar-track { background: #1e110f; }
-.hoja::-webkit-scrollbar-thumb, .pagina::-webkit-scrollbar-thumb { background: var(--canela); border: 3px solid #1e110f; }
-.portada { height: max(300px, calc(100vh - 270px)); position: relative; background: #7f9aff url(portada.jpg) 58% 70% / cover; }
-.logo { position: absolute; left: 0; right: 0; top: 14px; display: flex; align-items: center; justify-content: center; gap: 2px; pointer-events: none; }
-.logo strong { font: 400 92px/.9 var(--pixel); color: #fff; letter-spacing: .01em; white-space: nowrap;
-  text-shadow: 4px 0 #2b1410, -4px 0 #2b1410, 0 -4px #2b1410, 4px 4px #2b1410, -4px 4px #2b1410, 0 8px #8f3f12, 4px 8px #8f3f12, -4px 8px #8f3f12, 0 12px #2b1410, 4px 12px #2b1410, -4px 12px #2b1410; }
-.taza { position: relative; width: 128px; height: 128px; flex: none; filter: drop-shadow(0 4px 0 rgba(43,20,16,.55)); }
-.taza img { position: absolute; inset: 0; width: 128px; height: 128px; }
-.taza .llena { clip-path: inset(var(--nivel, 0%) 0 0 0); transition: clip-path .6s steps(10); }
-.globo { position: absolute; right: 22px; bottom: 50px; max-width: min(330px, 34%); padding: 11px 38px 12px 15px; background: var(--azul-hondo); color: #fff; font-weight: 600; font-size: 14.5px; line-height: 1.4; white-space: pre-line; user-select: text; box-shadow: var(--marco), inset 3px 3px 0 rgba(255,255,255,.16); max-height: 45%; overflow: auto; }
-.globo.mal { background: #8a3323; padding-right: 15px; }
-.globo button { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; background: none; cursor: pointer; font: 400 24px/1 var(--pixel); }
+.hoja::-webkit-scrollbar-track, .pagina::-webkit-scrollbar-track { background: #17181a; }
+.hoja::-webkit-scrollbar-thumb, .pagina::-webkit-scrollbar-thumb { background: var(--medio); border: 3px solid #17181a; }
+.portada { height: max(300px, calc(100vh - 270px)); position: relative; overflow: hidden; background: linear-gradient(#a3a6ac, #8a8d93 78%, #6d7076 78%, #5c5f65); }
+.logo { position: absolute; left: 50%; right: 3%; top: 27%; text-align: center; font: 900 min(130px, 7.4vw)/1 var(--texto); letter-spacing: -.02em; color: #fff; pointer-events: none;
+  text-shadow: 0 2px 0 #c9cbcf, 0 4px 0 #a5a8ae, 0 6px 0 #7c8087, 0 8px 0 #55585e, 0 14px 22px rgba(0,0,0,.45); }
+.pug { position: absolute; left: 5%; bottom: 5%; height: 84%; max-height: 433px; filter: drop-shadow(0 10px 7px rgba(0,0,0,.5)); pointer-events: none; }
+.globo { border-radius: var(--radio); position: absolute; right: 22px; bottom: 50px; max-width: min(330px, 34%); padding: 11px 38px 12px 15px; background: var(--relieve); color: #fff; font-weight: 600; font-size: 14.5px; line-height: 1.4; white-space: pre-line; user-select: text; box-shadow: var(--marco); max-height: 45%; overflow: auto; }
+.globo.mal { background: #7a2f28; padding-right: 15px; }
+.globo button { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; background: none; cursor: pointer; font: 700 18px/1.1 var(--texto); }
 .globo button:hover { background: rgba(0,0,0,.25); }
-.mando { position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) 320px minmax(0, 1fr); gap: 20px; padding: 0 22px 0 14px; height: 92px; background: var(--cacao); box-shadow: 0 4px 0 rgba(0,0,0,.28); }
+.mando { position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) 320px minmax(0, 1fr); gap: 20px; padding: 0 22px 0 14px; height: 92px; background: var(--fondo); box-shadow: 0 2px 10px rgba(0,0,0,.35); }
 .centro { text-align: center; margin-top: -30px; min-width: 0; }
-.jugar { width: 312px; height: 68px; font-size: 40px; padding: 0 10px; }
-.jugar.largo { font-size: 32px; }
+.jugar { width: 312px; height: 66px; font-size: 27px; padding: 0 10px; }
+.jugar.largo { font-size: 23px; }
 .centro p { margin: 5px 0 0; font-size: 14px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vers { position: relative; align-self: center; justify-self: start; max-width: 100%; }
 .vers > button { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 10px; border: 0; background: none; cursor: pointer; text-align: left; }
-.vers > button:hover, .vers > button[aria-expanded="true"] { background: var(--cacao-2); }
+.vers > button:hover, .vers > button[aria-expanded="true"] { background: var(--panel); }
 .vers img { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
 .vers > button b, .vers > button small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .vers span { min-width: 0; }
 #menuVersion { bottom: calc(100% + 10px); left: 0; width: 320px; }
@@ -81,41 +78,42 @@
 
 /* novedades en tarjetas */
 .tarjetas { max-width: 860px; margin: 0 auto; padding: 30px 26px 34px; display: grid; gap: 22px; }
-.tarjeta { display: grid; grid-template-columns: 42% minmax(0, 1fr); min-height: 184px; background: #1e110f; }
-.tarjeta .foto { background: url(tarjetas.jpg) 50% var(--y, 0%) / auto 400%; }
+.tarjeta { overflow: hidden; border-radius: var(--radio); display: grid; grid-template-columns: 42% minmax(0, 1fr); min-height: 184px; background: #17181a; }
+.tarjeta .foto { background: url(pug.webp) 50% 100% / auto 92% no-repeat, linear-gradient(#a3a6ac, #8a8d93 82%, #6d7076 82%); }
+.tarjeta:first-child .foto { background: url(pug.webp) 82% 6% / 165% no-repeat, linear-gradient(#a3a6ac, #80838a); }
 .tarjeta > div:last-child { padding: 20px 24px; min-width: 0; }
-.tarjeta h2 { font-size: 33px; margin: 0 0 2px; } .tarjeta time { font-size: 13.5px; color: var(--tinta-2); }
+.tarjeta h2 { font-size: 24px; margin: 0 0 4px; } .tarjeta time { font-size: 13.5px; color: var(--tinta-2); }
 .tarjeta p { margin: 10px 0 0; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* mods, capturas, notas y paginas */
 .interior { max-width: 900px; padding: 24px 26px 30px; }
 .buscar { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; }
-.buscar input { max-width: 340px; background-color: #1e110f; }
+.buscar input { max-width: 340px; background-color: #17181a; }
 .mods { list-style: none; margin: 0; padding: 0; columns: 2 300px; column-gap: 34px; }
-.mods li { display: flex; gap: 12px; justify-content: space-between; padding: 7px 0; border-bottom: 2px solid rgba(255,255,255,.07); break-inside: avoid; user-select: text; }
+.mods li { display: flex; gap: 12px; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.08); break-inside: avoid; user-select: text; }
 .mods li span { color: var(--tinta-2); font-size: 13.5px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
-.fotos button { border: 0; padding: 0; background: #1e110f; cursor: pointer; text-align: left; }
-.fotos button:hover { outline: 4px solid var(--ambar); }
-.fotos i { display: block; aspect-ratio: 16/9; background: #1e110f center/cover; } .fotos small { display: block; padding: 7px 10px 8px; }
+.fotos button { border-radius: var(--radio); overflow: hidden; border: 0; padding: 0; background: #17181a; cursor: pointer; text-align: left; }
+.fotos button:hover { outline: 4px solid var(--acento); }
+.fotos i { display: block; aspect-ratio: 16/9; background: #17181a center/cover; } .fotos small { display: block; padding: 7px 10px 8px; }
 .vacio { max-width: 54ch; color: var(--tinta-2); }
-.pagina { flex: 1; min-height: 0; overflow: auto; padding: 20px 26px 26px; background: #35211d; margin-top: 8px; }
+.pagina { flex: 1; min-height: 0; overflow: auto; padding: 20px 26px 26px; background: #26272a; margin-top: 8px; }
 .bloque { margin-bottom: 26px; }
 .jugadores { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
-.jugadores li { display: flex; align-items: center; gap: 8px; background: var(--cacao-3); padding: 5px 12px 5px 6px; font-weight: 600; user-select: text; }
-.jugadores svg { width: 24px; height: 24px; }
+.jugadores li { border-radius: 6px; display: flex; align-items: center; gap: 8px; background: var(--relieve); padding: 5px 12px 5px 6px; font-weight: 600; user-select: text; }
+.jugadores svg { border-radius: 4px; width: 24px; height: 24px; }
 .normas { white-space: pre-line; max-width: 66ch; user-select: text; }
 .ip { user-select: text; font-weight: 700; }
-#formAjustes { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 8px; background: #35211d; }
+#formAjustes { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 8px; background: #26272a; }
 #formAjustes .desplaza { margin: 0; padding: 20px 26px 10px; }
 #formAjustes .desplaza > * { max-width: 760px; }
-.fijas { display: flex; gap: 18px; align-items: center; padding: 14px 26px; background: var(--cacao); }
-.fijas .principal { height: 50px; font-size: 29px; }
+.fijas { display: flex; gap: 18px; align-items: center; padding: 14px 26px; background: var(--fondo); }
+.fijas .principal { height: 48px; font-size: 18px; }
 .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
 .error-campo { color: var(--error); min-height: 22px; margin: 0 4px 8px; font-weight: 600; }
 
 /* avance y errores, siempre abajo */
-.franja { flex: none; display: flex; align-items: center; gap: 20px; padding: 12px 22px; background: #1e110f; z-index: 4; }
+.franja { flex: none; display: flex; align-items: center; gap: 20px; padding: 12px 22px; background: #17181a; z-index: 4; }
 .franja > div:first-child { flex: 1; min-width: 0; }
 .franja p { margin: 0; } .franja .linea { font-weight: 700; }
 .franja .det { color: var(--tinta-2); font-size: 14px; max-height: 64px; overflow: auto; overflow-wrap: anywhere; }
@@ -124,14 +122,15 @@
 .acciones { display: flex; gap: 8px; flex: none; }
 
 /* primera vez */
-.bienvenida { position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center; background: #7f9aff url(portada.jpg) 58% 70% / cover; }
+.bienvenida { position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center; background: linear-gradient(#a3a6ac, #6d7076); }
 .bienvenida.si { display: flex; }
-.bienvenida > div { width: 500px; max-width: calc(100vw - 40px); background: var(--cacao); padding: 28px 32px 24px; box-shadow: var(--marco), 0 16px 0 -4px rgba(43,20,16,.45); }
+.bienvenida > div::before { content: ""; position: absolute; right: 26px; bottom: calc(100% - 7px); width: 190px; height: 174px; background: url(pug.webp) center/contain no-repeat; }
+.bienvenida > div { position: relative; top: 60px; border-radius: var(--radio); width: 500px; max-width: calc(100vw - 40px); background: var(--fondo); padding: 28px 32px 24px; box-shadow: var(--sombra); }
 
 @media (max-width: 940px) {
   .ventana { grid-template-columns: 72px minmax(0, 1fr); }
   .cuenta > span, .cuenta > .flecha, .nav button > span:not(.espacio) { display: none; }
-  .mando { grid-template-columns: minmax(0, 1fr) 280px minmax(0, .4fr); } .jugar { width: 272px; } .logo strong { font-size: 68px; }
+  .mando { grid-template-columns: minmax(0, 1fr) 280px minmax(0, .4fr); } .jugar { width: 272px; } .logo { font-size: 66px; top: 22%; }
 }
 </style>
 </head>
@@ -149,7 +148,7 @@
       <button type="button" role="menuitem" id="cambiarNombre">Cambiar nombre</button>
     </div>
     <nav class="nav">
-      <button type="button" data-sec="modpack" aria-current="page"><img class="ico" src="favicon.png" alt=""><span><small>Modpack</small>Spiced Cider</span></button>
+      <button type="button" data-sec="modpack" aria-current="page"><img class="ico" src="favicon.png" alt=""><span><small>Modpack</small>Pugcraft</span></button>
       <button type="button" data-sec="servidor" id="navServidor"><svg class="ico" data-ico="servidor"></svg><span>Servidor</span></button>
       <span class="espacio"></span>
       <button type="button" id="navWeb"><svg class="ico" data-ico="web"></svg><span>Página web</span></button>
@@ -162,7 +161,7 @@
     <section class="seccion" id="s-modpack">
       <header class="cabecera">
         <div>
-          <h1>Spiced Cider</h1>
+          <h1>Pugcraft</h1>
           <div class="pestanas" role="tablist">
             <button class="pestana" type="button" role="tab" data-hoja="jugar" aria-selected="true">Jugar</button>
             <button class="pestana" type="button" role="tab" data-hoja="mods" aria-selected="false">Mods</button>
@@ -175,12 +174,8 @@
 
       <div class="hoja" id="h-jugar">
         <div class="portada">
-          <div class="logo">
-            <div class="taza" role="img" aria-label="Taza de sidra que se llena mientras avanza la descarga">
-              <img src="mug-vacia.png" alt=""><img class="llena" id="llena" src="mug.png" alt="">
-            </div>
-            <strong>Spiced Cider</strong>
-          </div>
+          <strong class="logo">Pugcraft</strong>
+          <img class="pug" src="pug.webp" alt="">
           <div class="globo" id="anuncio" role="status" hidden><span id="anuncioTxt"></span><button type="button" id="cerrarAnuncio" aria-label="Cerrar el anuncio">x</button></div>
         </div>
         <div class="mando">
@@ -317,7 +312,7 @@
 <div class="perdido" id="perdido" role="alert">
   <div>
     <h2>La ventana perdió la conexión</h2>
-    <p class="sub" style="margin:0 auto">Cierra esta ventana y abre Spiced Cider otra vez.</p>
+    <p class="sub" style="margin:0 auto">Cierra esta ventana y abre Pugcraft otra vez.</p>
   </div>
 </div>
 
@@ -343,7 +338,7 @@ function poner(id, t) { const e = $(id); if (e.textContent !== t) e.textContent 
 function fecha(f) { const d = new Date(f.replace(' ', 'T')); return isNaN(d) ? f : d.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }); }
 
 // ---- dibujos de pixeles
-const COLOR = { c: '#8f563b', a: '#6b8dff', A: '#4863d9', s: '#26358a', o: '#df7126', O: '#f5a24a', b: '#eef2ff', g: '#8fe066', t: '#cbb8ae' };
+const COLOR = { c: '#6b6f76', a: '#a3a7ae', A: '#7c8087', s: '#4c4f55', o: '#8b8f96', O: '#d5d7da', b: '#f2f2f3', g: '#7fd35b', t: '#b4b7bc' };
 const ICONOS = {
   servidor: ['............', '.ssssssssss.', '.saaaaaaaas.', '.sagaAAAAas.', '.saaaaaaaas.', '.ssssssssss.', '.saaaaaaaas.', '.sagaAAAAas.', '.saaaaaaaas.', '.ssssssssss.', '...cc..cc...', '............'],
   chat: ['............', '.AAAAAAAAAA.', 'AaaaaaaaaaaA', 'AaaaaaaaaaaA', 'AabbaabbaabA', 'AabbaabbaabA', 'AaaaaaaaaaaA', 'AaaaaaaaaaaA', '.AAAAAaaAAA.', '.....AaA....', '.....AA.....', '............'],
@@ -409,10 +404,6 @@ function renderServidor() {
 
 function renderJugar() {
   const c = E.comunidad, prep = E.fase === 'preparando', err = E.fase === 'error', jug = E.fase === 'jugando';
-  let nivel = 0;
-  if (prep) nivel = E.pct >= 0 ? 97 - E.pct * 0.97 : 97; else if (!E.instalado) nivel = 97;
-  $('#llena').style.setProperty('--nivel', nivel + '%');
-
   const aviso = c.mantenimiento ? (c.aviso || 'El servidor está en mantenimiento. Vuelve a intentarlo más tarde.') : c.aviso;
   $('#anuncio').hidden = !aviso || (!c.mantenimiento && anuncioCerrado === aviso);
   $('#anuncio').className = 'globo' + (c.mantenimiento ? ' mal' : ''); $('#cerrarAnuncio').hidden = c.mantenimiento;
@@ -447,9 +438,9 @@ function renderNovedades() {
   const n = E.novedades || [], sin = E.servidorOk === false, firma = JSON.stringify([n, sin]);
   if (firma === novVista) return;
   novVista = firma;
-  const tarjeta = (i, t, f, m) => '<article class="tarjeta"><div class="foto" style="--y:' + (i % 4) * 100 / 3 + '%"></div><div><h2>' + esc(t) + '</h2>' + (f ? '<time>' + esc(fecha(f)) + '</time>' : '') + '<p>' + esc(m) + '</p></div></article>';
+  const tarjeta = (t, f, m) => '<article class="tarjeta"><div class="foto"></div><div><h2>' + esc(t) + '</h2>' + (f ? '<time>' + esc(fecha(f)) + '</time>' : '') + '<p>' + esc(m) + '</p></div></article>';
   const vacio = sin ? 'No se pudieron cargar las novedades. Se vuelve a intentar solo.' : 'Cuando salga una versión nueva, aquí verás qué cambió.';
-  $('#tarjetas').innerHTML = n.length ? n.slice(0, 6).map((x, i) => tarjeta(i, 'Versión ' + x.version, x.fecha, x.mensaje || 'Mejoras y arreglos.')).join('') : tarjeta(0, sin ? 'Sin conexión' : 'Aún no hay novedades', '', vacio);
+  $('#tarjetas').innerHTML = n.length ? n.slice(0, 6).map(x => tarjeta('Versión ' + x.version, x.fecha, x.mensaje || 'Mejoras y arreglos.')).join('') : tarjeta(sin ? 'Sin conexión' : 'Aún no hay novedades', '', vacio);
   $('#notas').innerHTML = n.length
     ? n.map((x) => '<div class="nov"><b>' + esc(x.version) + '</b><time>' + esc(fecha(x.fecha)) + '</time>' + (x.mensaje ? '<p>' + esc(x.mensaje) + '</p>' : '') + '</div>').join('')
     : '<p class="vacio">' + vacio + '</p>';

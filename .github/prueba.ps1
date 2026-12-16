@@ -5,9 +5,9 @@ param([string]$Bin = '', [int]$Puerto = 18080)
 $ErrorActionPreference = 'Stop'
 $Raiz = Split-Path -Parent $PSScriptRoot
 $base = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [System.IO.Path]::GetTempPath() }
-$T = Join-Path $base ('cider-prueba-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$T = Join-Path $base ('pugcraft-prueba-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $Admin = Join-Path $T 'admin'; $App = Join-Path $T 'launcher\app'; $Pack = Join-Path $T 'modpack'; $Datos = Join-Path $T 'jugador'
-$Mc = Join-Path $Datos 'freesm\instances\SpicedCider\.minecraft'
+$Mc = Join-Path $Datos 'freesm\instances\Pugcraft\.minecraft'
 $PS = Join-Path $PSHOME 'powershell.exe'
 $srv = $null
 
@@ -44,7 +44,7 @@ try {
     Set-Texto (Join-Path $Pack 'mods\apagado.jar.disabled') 'no debe publicarse'
     Set-Texto (Join-Path $Pack 'config\a.toml') 'valor = 1'
     Set-Texto (Join-Path $Pack 'options.txt') 'fov:1'
-    Set-Texto (Join-Path $Admin 'admin-config.json') (@{ PackDir = $Pack; PackName = 'Spiced Cider'; Comunidad = @{ servidor = 'play.ejemplo.com'; aviso = 'Hola' } } | ConvertTo-Json)
+    Set-Texto (Join-Path $Admin 'admin-config.json') (@{ PackDir = $Pack; PackName = 'Pugcraft'; Comunidad = @{ servidor = 'play.ejemplo.com'; aviso = 'Hola' } } | ConvertTo-Json)
     $eng = Join-Path $Admin 'admin.ps1'
     Invoke-Ps $eng @('local', '-Auto')
     $cfg = Get-Content -LiteralPath (Join-Path $Admin 'admin-config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -98,16 +98,24 @@ try {
     Invoke-Ps $eng @('jugadores', '-Auto')
     $exe = Join-Path $T 'Descargas\programa.exe'
     New-Item -ItemType Directory -Path (Split-Path -Parent $exe) | Out-Null
-    Copy-Item -LiteralPath (Join-Path $Admin 'Spiced Cider.exe') -Destination $exe
+    Copy-Item -LiteralPath (Join-Path $Admin 'Pugcraft.exe') -Destination $exe
     $antes = $env:LOCALAPPDATA; $env:LOCALAPPDATA = Join-Path $T 'local'
-    $inst = Join-Path $env:LOCALAPPDATA 'SpicedCider\launcher'
+    $inst = Join-Path $env:LOCALAPPDATA 'Pugcraft\launcher'
     function Invoke-Programa([string]$ruta) {
         $p = Start-Process -FilePath $ruta -ArgumentList '-SoloActualizar' -PassThru
         if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'El programa no termino.' }
         Assert ($p.ExitCode -eq 0) "$(Split-Path -Leaf $ruta) termina bien"
     }
+    # instalacion hecha con el nombre anterior: se conserva lo descargado
+    $vieja = Join-Path $env:LOCALAPPDATA 'SpicedCider'
+    $mundo = 'freesm\instances\SpicedCider\.minecraft\saves\mundo.txt'
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent (Join-Path $vieja $mundo)) | Out-Null
+    Set-Texto (Join-Path $vieja $mundo) 'mi mundo'
     try {
         Invoke-Programa $exe
+        Assert ((Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "Pugcraft\$mundo")) -and -not (Test-Path -LiteralPath $vieja)) 'conserva la instalacion con el nombre anterior'
+        . (Join-Path $App 'servidor.ps1')
+        Assert ((Get-InstId (Join-Path $env:LOCALAPPDATA 'Pugcraft\freesm')) -eq 'SpicedCider') 'sigue usando la carpeta del juego que ya existia'
         Assert ((Get-Content -LiteralPath (Join-Path $inst 'servidor.json') -Raw | ConvertFrom-Json).url -eq $cfg.PublicUrl.TrimEnd('/')) 'lleva la direccion del servidor'
         foreach ($f in [System.IO.Directory]::GetFiles($App, '*', 'AllDirectories')) {
             $r = $f.Substring($App.Length + 1)
@@ -119,10 +127,10 @@ try {
         Add-Content -LiteralPath (Join-Path $App 'ui\base.css') -Value '/* nuevo */'
         Invoke-Ps $eng @('launcher', '-Auto')
         Remove-Item -LiteralPath $exe
-        Invoke-Programa (Join-Path $inst 'Spiced Cider.exe')
+        Invoke-Programa (Join-Path $inst 'Pugcraft.exe')
         Assert ((Get-Content -LiteralPath (Join-Path $inst 'app\ui\base.css') -Raw) -match 'nuevo') 'se actualiza desde el servidor'
         Stop-Process -Id $srv.Id -Force; $srv = $null
-        Invoke-Programa (Join-Path $inst 'Spiced Cider.exe')
+        Invoke-Programa (Join-Path $inst 'Pugcraft.exe')
         Assert ((Get-Content -LiteralPath (Join-Path $inst 'app\ui\base.css') -Raw) -match 'nuevo') 'sin servidor conserva la actualizacion'
     } finally { $env:LOCALAPPDATA = $antes }
     Write-Host 'TODO CORRECTO' -ForegroundColor Green

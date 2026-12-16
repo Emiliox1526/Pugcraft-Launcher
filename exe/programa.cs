@@ -1,8 +1,8 @@
-﻿// Programa de arranque de Spiced Cider. De aqui salen los dos .exe (ver compilar.ps1):
+﻿// Programa de arranque de Pugcraft. De aqui salen los dos .exe (ver compilar.ps1):
 //   Administrador.exe   abre admin\panel.ps1. Con "consola" abre el menu de texto.
-//   Spiced Cider.exe    abre arranque.ps1. Si lleva el launcher pegado al final (asi se reparte a los
-//                       jugadores), primero lo instala en %LOCALAPPDATA%\SpicedCider\launcher.
-// Formato del final del archivo: [zip][largo del zip, 8 bytes][CIDERZIP]. Lo crea New-ProgramaJugador.
+//   Pugcraft.exe    abre arranque.ps1. Si lleva el launcher pegado al final (asi se reparte a los
+//                       jugadores), primero lo instala en %LOCALAPPDATA%\Pugcraft\launcher.
+// Formato del final del archivo: [zip][largo del zip, 8 bytes][PUGCRAFT]. Lo crea New-ProgramaJugador.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -15,9 +15,9 @@ using System.Windows.Forms;
 static class Programa
 {
 #if ADMIN
-    const string Titulo = "Spiced Cider - Administrador";
+    const string Titulo = "Pugcraft - Administrador";
 #else
-    const string Titulo = "Spiced Cider";
+    const string Titulo = "Pugcraft";
 #endif
 
     [STAThread]
@@ -73,7 +73,7 @@ static class Programa
             if (f.Length < 16) return null;
             f.Position = f.Length - 16;
             long largo = r.ReadInt64();
-            if (Encoding.ASCII.GetString(r.ReadBytes(8)) != "CIDERZIP") return null;
+            if (Encoding.ASCII.GetString(r.ReadBytes(8)) != "PUGCRAFT") return null;
             if (largo <= 0 || largo > f.Length - 16) throw new InvalidDataException("El archivo está dañado. Vuelve a descargarlo.");
             f.Position = f.Length - 16 - largo;
             return r.ReadBytes((int)largo);
@@ -86,7 +86,14 @@ static class Programa
     {
         string datos = Environment.GetEnvironmentVariable("LOCALAPPDATA");
         if (string.IsNullOrEmpty(datos)) datos = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string raiz = Path.GetFullPath(Path.Combine(datos, @"SpicedCider\launcher"));
+        // hasta la 1.3.0 se llamaba Spiced Cider: se conserva lo que ya estaba descargado
+        string vieja = Path.Combine(datos, "SpicedCider"), nueva = Path.Combine(datos, "Pugcraft");
+        if (Directory.Exists(vieja) && !Directory.Exists(nueva))
+        {
+            try { Directory.Move(vieja, nueva); }
+            catch (IOException) { throw new IOException("Cierra Spiced Cider y Minecraft, y vuelve a abrir Pugcraft."); }
+        }
+        string raiz = Path.GetFullPath(Path.Combine(nueva, "launcher"));
         string marca = Path.Combine(raiz, "paquete.txt");
         string huella;
         using (var sha = SHA256.Create()) huella = BitConverter.ToString(sha.ComputeHash(carga)).Replace("-", "");
@@ -106,9 +113,11 @@ static class Programa
                 }
         }
         // copia propia para el acceso directo: la descarga se puede borrar
-        string copia = Path.Combine(raiz, "Spiced Cider.exe");
+        string copia = Path.Combine(raiz, "Pugcraft.exe");
         if (!string.Equals(Path.GetFullPath(yo), copia, StringComparison.OrdinalIgnoreCase) && (!listo || !File.Exists(copia)))
             File.Copy(yo, copia, true);
+        string anterior = Path.Combine(raiz, "Spiced Cider.exe");
+        if (File.Exists(anterior)) try { File.Delete(anterior); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         if (!listo) File.WriteAllText(marca, huella);
         return raiz;
     }

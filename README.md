@@ -1,4 +1,4 @@
-# Pugcraft Launcher (Spiced Cider)
+# Pugcraft Launcher
 
 [![Pruebas](https://github.com/Emiliox1526/Pugcraft-Launcher/actions/workflows/principal.yml/badge.svg)](https://github.com/Emiliox1526/Pugcraft-Launcher/actions/workflows/principal.yml)
 
@@ -22,12 +22,12 @@ En la [última versión](https://github.com/Emiliox1526/Pugcraft-Launcher/releas
 
 | Quién eres | Archivo | Guía |
 |---|---|---|
-| Jugador | [`Spiced-Cider.exe`](https://github.com/Emiliox1526/Pugcraft-Launcher/releases/latest/download/Spiced-Cider.exe) | [Guía de jugadores](docs/jugadores.md) |
-| Administrador | [`Spiced-Cider-Admin.zip`](https://github.com/Emiliox1526/Pugcraft-Launcher/releases/latest/download/Spiced-Cider-Admin.zip) | [Guía de administrador](docs/administrador.md) |
+| Jugador | [`Pugcraft.exe`](https://github.com/Emiliox1526/Pugcraft-Launcher/releases/latest/download/Pugcraft.exe) | [Guía de jugadores](docs/jugadores.md) |
+| Administrador | [`Pugcraft-Admin.zip`](https://github.com/Emiliox1526/Pugcraft-Launcher/releases/latest/download/Pugcraft-Admin.zip) | [Guía de administrador](docs/administrador.md) |
 
 ### Jugadores
 
-1. Descarga y abre **Spiced-Cider.exe**. No hay que extraer ni instalar nada.
+1. Descarga y abre **Pugcraft.exe**. No hay que extraer ni instalar nada.
 2. Pega la dirección del servidor que te pasó el administrador (solo la primera vez).
 3. Escribe tu nombre o elige cuenta premium, y pulsa **Instalar y jugar**.
 
@@ -87,6 +87,6 @@ GitHub pasa las pruebas, crea los programas y publica la release. Esto es para v
 
 ## Software de terceros
 
-El panel descarga estos programas de sus páginas oficiales; las versiones exactas están en `admin/origenes.json`: [Freesm Launcher](https://github.com/FreesmTeam/FreesmLauncher) (GPL-3.0), [Eclipse Temurin](https://github.com/adoptium/temurin-build) (GPL-2.0 con Classpath Exception) y [packwiz-installer](https://github.com/packwiz) (MIT). Las fuentes Figtree y Jersey 10 se incluyen con licencia [SIL OFL 1.1](launcher/app/ui/fonts/OFL.txt).
+El panel descarga estos programas de sus páginas oficiales; las versiones exactas están en `admin/origenes.json`: [Freesm Launcher](https://github.com/FreesmTeam/FreesmLauncher) (GPL-3.0), [Eclipse Temurin](https://github.com/adoptium/temurin-build) (GPL-2.0 con Classpath Exception) y [packwiz-installer](https://github.com/packwiz) (MIT). La fuente Rubik se incluye con licencia [SIL OFL 1.1](launcher/app/ui/fonts/OFL.txt).
 
 Este proyecto no está afiliado a Mojang ni a Microsoft.

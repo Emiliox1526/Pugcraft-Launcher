@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Spiced Cider · Administrador</title>
+<title>Pugcraft · Administrador</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="base.css">
@@ -10,24 +10,24 @@
 .ventana { display: grid; grid-template-columns: 224px 1fr; height: 100vh; }
 
 /* ---------------------------------------------------------------- lateral */
-.lateral { background: var(--azul); color: var(--azul-tinta); display: flex; flex-direction: column; padding: 26px 0 18px; min-height: 0; }
+.lateral { background: var(--lateral); color: var(--tinta-2); display: flex; flex-direction: column; padding: 26px 0 18px; min-height: 0; }
 .marca { display: flex; align-items: center; gap: 12px; padding: 0 22px 26px; }
-.marca img { width: 52px; height: 52px; image-rendering: pixelated; flex: none; }
-.marca b { display: block; font: 400 31px/.95 var(--pixel); color: #fff; text-shadow: 2px 2px 0 var(--azul-sombra); }
+.marca img { width: 50px; height: 50px; flex: none; }
+.marca b { display: block; font: 700 24px/1.1 var(--texto); color: #fff; }
 .marca span { display: block; font-size: 13px; font-weight: 600; margin-top: 3px; }
-.nav { display: flex; flex-direction: column; gap: 6px; padding: 0 14px; }
-.nav button { text-align: left; border: 0; background: transparent; height: 46px; padding: 0 14px; cursor: pointer;
-  font: 400 27px/1 var(--pixel); color: var(--azul-tinta); letter-spacing: .01em; display: flex; align-items: center; gap: 10px; margin: var(--px); }
-.nav button:hover { background: var(--azul-hondo); color: #fff; }
-.nav button[aria-current="page"] { background: var(--cacao); color: var(--tinta);
-  box-shadow: 0 calc(var(--px) * -1) 0 0 var(--borde), 0 var(--px) 0 0 var(--borde), calc(var(--px) * -1) 0 0 0 var(--borde), var(--px) 0 0 0 var(--borde); }
-.nav .punto { width: 10px; height: 10px; background: var(--ambar); margin-left: auto; display: none; }
+.nav { display: flex; flex-direction: column; gap: 0; padding: 0 14px; }
+.nav button { border-radius: 6px; text-align: left; border: 0; background: transparent; height: 46px; padding: 0 14px; cursor: pointer;
+  font: 600 17px/1.2 var(--texto); color: var(--tinta-2); letter-spacing: .01em; display: flex; align-items: center; gap: 10px; margin: var(--px); }
+.nav button:hover { background: var(--relieve); color: #fff; }
+.nav button[aria-current="page"] { background: var(--relieve); color: #fff; }
+.nav .punto { width: 10px; height: 10px; background: var(--acento); margin-left: auto; display: none; }
+.nav .punto { border-radius: 50%; }
 .nav button.aviso .punto { display: block; }
 .lateral .espacio { flex: 1; }
 .srv { margin: 0 22px; font-size: 13px; font-weight: 600; line-height: 1.35; }
-.srv i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; background: var(--azul-sombra); }
-.srv.on i { background: #2f7d2a; }
-.srv.mal i { background: #a63a2a; }
+.srv i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; background: #5b5e64; }
+.srv.on i { background: #7fd35b; }
+.srv.mal i { background: #ff8a78; }
 
 /* ---------------------------------------------------------------- contenido */
 .contenido { padding: 24px 38px 16px 38px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -37,13 +37,13 @@
 .contenido[data-vista="jugadores"] #v-jugadores,
 .contenido[data-vista="ajustes"] #v-ajustes { display: flex; }
 /* tarjetas */
-.tarjeta { background: var(--cacao-2); padding: 18px 20px 14px; margin: 0 4px 20px;
-  box-shadow: var(--marco), inset 4px 4px 0 rgba(255,255,255,.05); }
+.tarjeta { border-radius: var(--radio); background: var(--panel); padding: 18px 20px 14px; margin: 0 4px 20px;
+  box-shadow: var(--marco); }
 .tarjeta h3 { margin-bottom: 4px; }
 .tarjeta p:last-child { margin-bottom: 4px; }
 
 /* tira de tarea */
-.tarea { position: relative; background: var(--cacao-2); margin: 0 4px 16px; padding: 12px 18px 10px; box-shadow: var(--marco), inset 4px 4px 0 rgba(255,255,255,.05); }
+.tarea { border-radius: var(--radio); position: relative; background: var(--panel); margin: 0 4px 16px; padding: 12px 18px 10px; box-shadow: var(--marco); }
 .tarea .linea { font-weight: 700; font-size: 16px; margin: 0; }
 .tarea.bien .linea { color: var(--hoja); }
 .tarea.mal .linea { color: var(--error); }
@@ -51,7 +51,7 @@
 .tarea #tareaCerrar { position: absolute; right: 12px; top: 8px; }
 details.logs { margin-top: 4px; }
 details.logs summary { cursor: pointer; color: var(--tinta-2); text-decoration: underline; text-underline-offset: 4px; width: max-content; }
-details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--cacao); font: 12.5px/1.45 Consolas, 'Courier New', monospace; color: var(--tinta-2); max-height: 150px; overflow: auto; white-space: pre-wrap; user-select: text; }
+details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--fondo); font: 12.5px/1.45 Consolas, 'Courier New', monospace; color: var(--tinta-2); max-height: 150px; overflow: auto; white-space: pre-wrap; user-select: text; }
 
 /* publicar: versiones */
 .rejilla { display: grid; grid-template-columns: 350px 1fr; gap: 30px; flex: 1; min-height: 0; }
@@ -60,12 +60,12 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
 .versiones { display: flex; align-items: flex-start; gap: 14px; margin: 0 0 20px; }
 .ver { min-width: 0; }
 .ver .cuando { color: var(--tinta-2); font-weight: 600; font-size: 13.5px; line-height: 1.3; margin: 0; max-width: 130px; }
-.ver .num { font: 400 58px/1 var(--pixel); margin: 2px 0 0; letter-spacing: .01em; }
+.ver .num { font: 700 44px/1.1 var(--texto); margin: 2px 0 0; letter-spacing: .01em; }
 .ver.actual .num { color: var(--tinta-2); }
-.ver.siguiente .num { color: var(--sidra); text-shadow: 3px 3px 0 #5b2e1c; }
+.ver.siguiente .num { color: var(--claro); }
 .ver .cambiar { margin-top: 2px; }
-.flecha { width: 36px; height: 32px; flex: none; image-rendering: pixelated; fill: var(--canela); margin-top: 34px; }
-.alDia { font: 400 30px/1.15 var(--pixel); margin: 0; }
+.flecha { width: 36px; height: 32px; flex: none; image-rendering: pixelated; fill: var(--medio); margin-top: 34px; }
+.alDia { font: 700 23px/1.15 var(--texto); margin: 0; }
 .alDia span { font: 400 15px/1.4 var(--texto); color: var(--tinta-2); display: block; margin-top: 6px; }
 #inputVersion { width: 130px; height: 38px; font-size: 18px; margin-left: 0; }
 
@@ -73,29 +73,29 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
 .cab { margin: 0 4px 8px; }
 .cab b { display: block; }
 .cab b { font-size: 16px; }
-.lista { flex: 1; min-height: 0; overflow: auto; margin: 4px 4px 14px; padding: 0; background: var(--cacao-2); box-shadow: var(--marco), inset 4px 4px 0 rgba(0,0,0,.28); }
-.lista div { display: flex; gap: 12px; align-items: baseline; padding: 4px 14px; font-size: 14px; border-top: 1px solid #4a2f29; }
+.lista { border-radius: var(--radio); flex: 1; min-height: 0; overflow: auto; margin: 4px 4px 14px; padding: 0; background: var(--panel); box-shadow: var(--marco); }
+.lista div { display: flex; gap: 12px; align-items: baseline; padding: 4px 14px; font-size: 14px; border-top: 1px solid #3a3c41; }
 .lista div:first-child { border-top: 0; padding-top: 8px; }
 .lista div:last-child { padding-bottom: 8px; }
 .lista .etq { flex: none; width: 74px; font-weight: 700; font-size: 12.5px; }
-.lista .etq.nuevo { color: var(--hoja); } .lista .etq.cambio { color: var(--sidra); } .lista .etq.quita { color: var(--error); }
+.lista .etq.nuevo { color: var(--hoja); } .lista .etq.cambio { color: var(--claro); } .lista .etq.quita { color: var(--error); }
 .lista .ruta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lista .peso { flex: none; color: var(--tinta-2); font-size: 13px; }
 .lista .vacio { color: var(--tinta-2); display: block; padding: 12px 14px; }
 .publicarFila { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 
 /* clave publica */
-.clave { font: 12.5px/1.45 Consolas, 'Courier New', monospace; background: var(--cacao); padding: 10px 12px; word-break: break-all; color: var(--tinta-2); user-select: text; margin: 6px 4px 10px; }
+.clave { border-radius: 6px; font: 12.5px/1.45 Consolas, 'Courier New', monospace; background: var(--fondo); padding: 10px 12px; word-break: break-all; color: var(--tinta-2); user-select: text; margin: 6px 4px 10px; }
 .pie { display: flex; gap: 10px; align-items: center; padding-top: 12px; }
 .pie .estadoGuardar { font-weight: 600; }
 
-.aviso-rep { margin: 0 4px 14px; padding: 10px 14px; background: #7c3325; font-size: 14px; box-shadow: var(--marco); }
+.aviso-rep { border-radius: var(--radio); margin: 0 4px 14px; padding: 10px 14px; background: #6e2d27; font-size: 14px; box-shadow: var(--marco); }
 .aviso-rep b { display: block; }
-.lista .titulo { background: var(--cacao-3); font-weight: 700; border: 0; padding: 5px 14px; }
+.lista .titulo { background: var(--relieve); font-weight: 700; border: 0; padding: 5px 14px; }
 .nov .fila { margin-top: 4px; }
 .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
-.juego { font: 400 27px/1.1 var(--pixel); margin: 0 22px 4px; color: #fff; }
-.juego small { display: block; font: 600 13px/1.35 var(--texto); color: var(--azul-tinta); }
+.juego { font: 700 21px/1.1 var(--texto); margin: 0 22px 4px; color: #fff; }
+.juego small { display: block; font: 600 13px/1.35 var(--texto); color: var(--tinta-2); }
 </style>
 </head>
 <body>
@@ -103,7 +103,7 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
   <aside class="lateral">
     <div class="marca">
       <img src="favicon.png" alt="">
-      <div><b>Spiced Cider</b><span>Administrador</span></div>
+      <div><b>Pugcraft</b><span>Administrador</span></div>
     </div>
     <nav class="nav" aria-label="Secciones">
       <button type="button" data-ir="publicar" aria-current="page">Publicar<i class="punto"></i></button>
@@ -205,7 +205,7 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
         </div>
       </div>
       <div class="pie">
-        <button class="principal" type="button" id="guardarComunidad" style="height:52px;font-size:30px">Publicar para todos</button>
+        <button class="principal" type="button" id="guardarComunidad" style="height:48px;font-size:18px">Publicar para todos</button>
         <span class="estadoGuardar" id="estadoComunidad" role="status"></span>
       </div>
     </section>
@@ -218,7 +218,7 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
 
         <div class="tarjeta">
           <h3>Programa para tus amigos</h3>
-          <p>Un solo archivo, <b>Spiced Cider.exe</b>, con la dirección de tu servidor dentro. Lo abren, escriben su nombre y juegan.</p>
+          <p>Un solo archivo, <b>Pugcraft.exe</b>, con la dirección de tu servidor dentro. Lo abren, escriben su nombre y juegan.</p>
           <p class="peque" id="zipInfo"></p>
           <p class="mal" id="zipAviso" hidden>Estás en modo de prueba: este programa solo funciona en este PC. Para tus amigos, configura el VPS en Ajustes.</p>
           <div class="fila">
@@ -297,8 +297,8 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
               <label class="campo"><span>Usuario</span><input type="text" id="vpsUser" spellcheck="false"></label>
               <label class="campo" style="flex:0 0 110px;min-width:110px"><span>Puerto SSH</span><input type="text" id="vpsPort" inputmode="numeric" spellcheck="false"></label>
             </div>
-            <label class="campo"><span>Carpeta en el VPS</span><input type="text" id="remoteDir" spellcheck="false" placeholder="/srv/spicedcider/web"><small>Te la muestra instalar-vps.sh al terminar.</small></label>
-            <label class="campo"><span>Dirección pública</span><input type="text" id="publicUrl" spellcheck="false" placeholder="https://tu-dominio/spicedcider"><small>La que usarán tus amigos. También la muestra instalar-vps.sh.</small></label>
+            <label class="campo"><span>Carpeta en el VPS</span><input type="text" id="remoteDir" spellcheck="false" placeholder="/srv/pugcraft/web"><small>Te la muestra instalar-vps.sh al terminar.</small></label>
+            <label class="campo"><span>Dirección pública</span><input type="text" id="publicUrl" spellcheck="false" placeholder="https://tu-dominio/pugcraft"><small>La que usarán tus amigos. También la muestra instalar-vps.sh.</small></label>
             <div class="fila"><button class="btn" type="button" id="guardarVps">Guardar y probar conexión</button></div>
             <div id="bloqueClave" hidden>
               <p style="margin-top:12px"><b>Clave pública</b> <small>Pégala en el VPS cuando instalar-vps.sh la pida.</small></p>
@@ -309,7 +309,7 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
         </div>
 
         <details class="tarjeta" id="avanzado">
-          <summary style="cursor:pointer;font:400 25px/1.2 var(--pixel);color:var(--sidra)">Avanzado</summary>
+          <summary style="cursor:pointer;font: 700 19px/1.2 var(--texto);color:var(--claro)">Avanzado</summary>
           <label class="campo" style="margin-top:12px">
             <span>Carpeta de Freesm</span>
             <input type="text" id="freesmDir" spellcheck="false">
@@ -323,7 +323,7 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--caca
         </details>
       </div>
       <div class="pie">
-        <button class="principal" type="button" id="guardar" style="height:52px;font-size:30px">Guardar</button>
+        <button class="principal" type="button" id="guardar" style="height:48px;font-size:18px">Guardar</button>
         <span class="estadoGuardar" id="estadoGuardar" role="status"></span>
       </div>
     </section>

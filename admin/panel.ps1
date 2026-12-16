@@ -1,4 +1,4 @@
-﻿# panel.ps1 - ventana de administrador de Spiced Cider.
+﻿# panel.ps1 - ventana de administrador de Pugcraft.
 # Abre una ventana con botones (Publicar, Historial, Jugadores, Ajustes). El trabajo pesado
 # lo hace admin.ps1 en segundo plano; esta ventana solo lo lanza y muestra el avance.
 # Compatible con Windows PowerShell 5.1.
@@ -37,9 +37,9 @@ $script:Latido = Get-Date
 function Get-AdminCfg {
     $appdata = if ($env:APPDATA) { $env:APPDATA } else { $HOME }
     $d = [ordered]@{
-        PackDir = (Join-Path $appdata 'ModrinthApp\profiles\Spiced Cider (1)'); PackName = 'Spiced Cider'; Mode = 'local'
-        LocalDir = ''; Version = '1.0.0'; VpsHost = ''; VpsUser = 'cider'; VpsPort = 22; RemoteDir = ''; PublicUrl = ''
-        KeyFile = (Join-Path $HOME '.ssh\cider_admin'); FreesmDir = (Join-Path $Tool 'FreesmLauncher')
+        PackDir = (Join-Path $appdata 'ModrinthApp\profiles\Pugcraft'); PackName = 'Pugcraft'; Mode = 'local'
+        LocalDir = ''; Version = '1.0.0'; VpsHost = ''; VpsUser = 'pugcraft'; VpsPort = 22; RemoteDir = ''; PublicUrl = ''
+        KeyFile = (Join-Path $HOME '.ssh\pugcraft_admin'); FreesmDir = (Join-Path $Tool 'FreesmLauncher')
         Minecraft = '1.21.1'; NeoForge = '21.1.267'; RamMB = 6144; CopiasMax = 5; DiscordWebhook = ''; Comunidad = $null
     }
     $c = Read-JsonSafe $CfgPath
@@ -72,7 +72,11 @@ function Get-PuertoLocal($cfg) {
 }
 
 function Get-DatosPrueba {
-    if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'SpicedCiderPrueba' } else { Join-Path $Estado 'prueba-jugador' }
+    if ($env:LOCALAPPDATA) {
+        $v = Join-Path $env:LOCALAPPDATA 'SpicedCiderPrueba'; $n = Join-Path $env:LOCALAPPDATA 'PugcraftPrueba'
+        if ((Test-Path -LiteralPath $v) -and -not (Test-Path -LiteralPath $n)) { try { [System.IO.Directory]::Move($v, $n) } catch { return $v } }
+    }
+    if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'PugcraftPrueba' } else { Join-Path $Estado 'prueba-jugador' }
 }
 
 function Get-ProgramaPath($cfg) { Join-Path $Tool "$($cfg.PackName).exe" }
@@ -401,7 +405,7 @@ $Api = {
             }
             return @{ ok = $true }
         }
-        'salir' { $script:CiderStop = $true; return @{ ok = $true } }
+        'salir' { $script:PugStop = $true; return @{ ok = $true } }
         default { throw "Ruta desconocida: $ruta" }
     }
 }
@@ -409,14 +413,14 @@ $Api = {
 # ------------------------------------------------------------------ arranque
 $mutex = $null
 if (-not $SinVentana) {
-    $mutex = New-Object System.Threading.Mutex($false, 'Local\SpicedCiderAdminPanel')
+    $mutex = New-Object System.Threading.Mutex($false, 'Local\PugcraftAdminPanel')
     $tengo = $false
     try { $tengo = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
     if (-not $tengo) { exit 0 }
 }
 try {
-    $token = New-CiderToken
-    $srv = New-CiderListener $PuertoBase
+    $token = New-PugToken
+    $srv = New-PugListener $PuertoBase
     $url = "http://127.0.0.1:$($srv.Port)/"
     if ($SinVentana) { Write-Host "URL=$url TOKEN=$token" }
     $ventana = $null; $abierta = Get-Date
@@ -425,11 +429,11 @@ try {
         if ($SinVentana) { return }
         $seg = ((Get-Date) - $abierta).TotalSeconds
         $viva = ($ventana -and -not $ventana.HasExited)
-        if ($ventana -and $ventana.HasExited -and $seg -gt 8) { $script:CiderStop = $true; return }
-        if (-not $viva -and ((Get-Date) - $script:Latido).TotalSeconds -gt 60 -and $seg -gt 60) { $script:CiderStop = $true }
+        if ($ventana -and $ventana.HasExited -and $seg -gt 8) { $script:PugStop = $true; return }
+        if (-not $viva -and ((Get-Date) - $script:Latido).TotalSeconds -gt 60 -and $seg -gt 60) { $script:PugStop = $true }
     }
     try {
-        Start-CiderLoop -Srv $srv -UiDir (Join-Path $App 'ui') -Inicio (Join-Path $Tool 'panel.html') -Api $Api -Token $token -OnTick $tick
+        Start-PugLoop -Srv $srv -UiDir (Join-Path $App 'ui') -Inicio (Join-Path $Tool 'panel.html') -Api $Api -Token $token -OnTick $tick
     } finally {
         try { $srv.Listener.Stop() } catch { }
     }
@@ -439,7 +443,7 @@ try {
     if ($IsWin -and -not $SinVentana) {
         try {
             Add-Type -AssemblyName System.Windows.Forms
-            [void][System.Windows.Forms.MessageBox]::Show("No se pudo abrir el panel.`r`n`r`n$msg", 'Spiced Cider - administrador', 'OK', 'Error')
+            [void][System.Windows.Forms.MessageBox]::Show("No se pudo abrir el panel.`r`n`r`n$msg", 'Pugcraft - administrador', 'OK', 'Error')
         } catch { }
     } else { throw }
 } finally {

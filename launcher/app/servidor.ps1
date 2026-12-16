@@ -1,4 +1,4 @@
-﻿# servidor.ps1 - mini servidor web local para las ventanas de Spiced Cider.
+﻿# servidor.ps1 - mini servidor web local para las ventanas de Pugcraft.
 # Solo escucha en 127.0.0.1, exige un token por sesion y comprueba la cabecera Host.
 # Compatible con Windows PowerShell 5.1 (no usar sintaxis de PowerShell 7).
 
@@ -6,11 +6,11 @@ $script:Mime = @{
     '.html' = 'text/html; charset=utf-8';  '.css'  = 'text/css; charset=utf-8'
     '.js'   = 'application/javascript; charset=utf-8'; '.json' = 'application/json; charset=utf-8'
     '.png'  = 'image/png'; '.svg' = 'image/svg+xml'; '.ico' = 'image/x-icon'
-    '.woff2' = 'font/woff2'; '.jpg' = 'image/jpeg'; '.txt' = 'text/plain; charset=utf-8'
+    '.woff2' = 'font/woff2'; '.jpg' = 'image/jpeg'; '.webp' = 'image/webp'; '.txt' = 'text/plain; charset=utf-8'
 }
-$script:CiderStop = $false
+$script:PugStop = $false
 
-function New-CiderListener([int]$PuertoBase = 47800) {
+function New-PugListener([int]$PuertoBase = 47800) {
     for ($p = $PuertoBase; $p -lt ($PuertoBase + 100); $p++) {
         $l = New-Object System.Net.HttpListener
         $l.Prefixes.Add("http://127.0.0.1:$p/")
@@ -20,7 +20,7 @@ function New-CiderListener([int]$PuertoBase = 47800) {
     throw 'No encontre un puerto libre para la ventana.'
 }
 
-function New-CiderToken {
+function New-PugToken {
     $b = New-Object byte[] 16
     $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
     $rng.GetBytes($b)
@@ -63,16 +63,16 @@ function Send-Static($ctx, [string]$UiDir, [string]$rel, [string]$Token, [string
 }
 
 # Bucle principal. $Api recibe: metodo, ruta (sin /api/), cuerpo (objeto o $null), query.
-# $OnTick se ejecuta cada ~500 ms mientras no hay peticiones. Para parar: $script:CiderStop = $true
-function Start-CiderLoop {
+# $OnTick se ejecuta cada ~500 ms mientras no hay peticiones. Para parar: $script:PugStop = $true
+function Start-PugLoop {
     param($Srv, [string]$UiDir, [scriptblock]$Api, [string]$Token, [scriptblock]$OnTick, [string]$Inicio = '')
     $listener = $Srv.Listener
     $hostOk = @("127.0.0.1:$($Srv.Port)", "localhost:$($Srv.Port)")
-    while (-not $script:CiderStop -and $listener.IsListening) {
+    while (-not $script:PugStop -and $listener.IsListening) {
         $task = $listener.GetContextAsync()
         while (-not $task.Wait(500)) {
             if ($OnTick) { try { & $OnTick } catch { } }
-            if ($script:CiderStop) { return }
+            if ($script:PugStop) { return }
         }
         $ctx = $task.Result
         try {
@@ -154,6 +154,11 @@ function Read-JsonSafe([string]$path) {
         } catch { Start-Sleep -Milliseconds 80 }
     }
     $null
+}
+
+# Carpeta del juego dentro de Freesm. Hasta la 1.3.0 se llamaba SpicedCider: si existe, se sigue usando.
+function Get-InstId([string]$FreesmDir) {
+    if (Test-Path -LiteralPath ([System.IO.Path]::Combine($FreesmDir, 'instances', 'SpicedCider'))) { 'SpicedCider' } else { 'Pugcraft' }
 }
 
 function Test-Vivo($id) {
@@ -246,7 +251,7 @@ function Test-DirJuego([string]$dir) { $dir -match '^[A-Za-z0-9]([A-Za-z0-9.\-]*
 # Con $Url va incluida la direccion del servidor; sin ella, el launcher la pide al abrirse.
 function New-ProgramaJugador([string]$Carpeta, [string]$Url, [string]$Salida) {
     Add-Type -AssemblyName System.IO.Compression
-    $base = Join-Path $Carpeta 'Spiced Cider.exe'
+    $base = Join-Path $Carpeta 'Pugcraft.exe'
     foreach ($f in $base, (Join-Path $Carpeta 'arranque.ps1'), (Join-Path $Carpeta 'app\launcher.ps1')) {
         if (-not (Test-Path -LiteralPath $f)) { throw "Falta $f. Si descargaste el código en vez de la release, ejecuta exe\compilar.ps1." }
     }
@@ -266,6 +271,6 @@ function New-ProgramaJugador([string]$Carpeta, [string]$Url, [string]$Salida) {
     $zip = $mem.ToArray()
     $fs = [System.IO.File]::Create($Salida)
     try {
-        foreach ($b in [System.IO.File]::ReadAllBytes($base), $zip, [BitConverter]::GetBytes([long]$zip.Length), [System.Text.Encoding]::ASCII.GetBytes('CIDERZIP')) { $fs.Write($b, 0, $b.Length) }
+        foreach ($b in [System.IO.File]::ReadAllBytes($base), $zip, [BitConverter]::GetBytes([long]$zip.Length), [System.Text.Encoding]::ASCII.GetBytes('PUGCRAFT')) { $fs.Write($b, 0, $b.Length) }
     } finally { $fs.Dispose() }
 }

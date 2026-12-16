@@ -1,4 +1,4 @@
-﻿# trabajador.ps1 - instala, actualiza y lanza Spiced Cider.
+﻿# trabajador.ps1 - instala, actualiza y lanza Pugcraft.
 # Lo ejecuta launcher.ps1 en segundo plano y deja su avance en <Datos>\estado\trabajo.json.
 # Compatible con Windows PowerShell 5.1.
 param(
@@ -27,7 +27,7 @@ $LogPath     = Join-Path $Datos 'registro.txt'
 $Descargas   = Join-Path $Datos 'descargas'
 $JavaDir     = Join-Path $Datos 'java'
 $FreesmDir   = Join-Path $Datos 'freesm'
-$InstId      = 'SpicedCider'
+$InstId      = Get-InstId $FreesmDir
 $InstDir     = Join-Path (Join-Path $FreesmDir 'instances') $InstId
 $Mc          = Join-Path $InstDir '.minecraft'
 New-Item -ItemType Directory -Force -Path $EstadoDir, $Descargas | Out-Null
@@ -57,7 +57,7 @@ function Set-Avance([string]$tramo, [double]$frac, [string]$texto, [string]$deta
 function New-Request([string]$url, [int]$ms) {
     $sep = if ($url.Contains('?')) { '&' } else { '?' }
     $rq = [System.Net.HttpWebRequest]::Create("$url$($sep)_=$([DateTime]::UtcNow.Ticks)")
-    $rq.Timeout = $ms; $rq.ReadWriteTimeout = [math]::Max($ms, 30000); $rq.UserAgent = 'SpicedCider-Launcher'
+    $rq.Timeout = $ms; $rq.ReadWriteTimeout = [math]::Max($ms, 30000); $rq.UserAgent = 'Pugcraft-Launcher'
     $rq.Proxy = [System.Net.WebRequest]::GetSystemWebProxy()
     $rq
 }
@@ -202,7 +202,7 @@ function Initialize-Instancia($remoto) {
     $javaw = if ($IsWin) { Join-Path $JavaDir 'bin\javaw.exe' } else { Join-Path $JavaDir 'bin/java' }
     $pre = '$INST_JAVA -jar $INST_MC_DIR/packwiz-installer-bootstrap.jar --bootstrap-no-update --bootstrap-main-jar $INST_MC_DIR/packwiz-installer.jar --pack-folder $INST_MC_DIR --multimc-folder $INST_DIR -g ' + "$Servidor/pack.toml"
     Set-IniKeys $cfg ([ordered]@{
-        InstanceType = 'OneSix'; name = 'Spiced Cider'; iconKey = 'default'
+        InstanceType = 'OneSix'; name = 'Pugcraft'; iconKey = 'default'
         OverrideCommands = 'true'; PreLaunchCommand = $pre
         OverrideMemory = 'true'; MinMemAlloc = '2048'; MaxMemAlloc = "$RamMB"
         OverrideJavaArgs = 'true'; JvmArgs = '-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=30 -XX:G1ReservePercent=20'

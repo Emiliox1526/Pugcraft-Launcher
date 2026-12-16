@@ -1,5 +1,19 @@
 # Cambios
 
+## 1.4.0
+
+El launcher pasa a llamarse **Pugcraft**.
+
+- Nombre, logo e icono nuevos en el launcher, el panel y los programas.
+- La portada es un pug sobre fondo gris; se quitó la escena de bloques generada.
+- Fuente nueva (Rubik) y colores grises en las dos ventanas.
+- Los archivos ahora se llaman `Pugcraft.exe` y `Pugcraft-Admin.zip`.
+
+**Si ya lo tenías instalado**
+
+- Jugadores: el launcher cambia de aspecto solo. Al abrir el nuevo `Pugcraft.exe` se conserva lo que ya estaba descargado, incluidos mundos y capturas, y el acceso directo se cambia por el nuevo.
+- Administrador: copia el contenido nuevo encima del anterior. Tu configuración sigue igual. En **Jugadores**, pulsa **Crear programa** para tener el archivo con el nombre nuevo.
+
 ## 1.3.0
 
 **Jugadores**

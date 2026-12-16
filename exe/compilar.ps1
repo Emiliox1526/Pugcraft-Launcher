@@ -1,4 +1,4 @@
-﻿# Crea Administrador.exe y launcher\Spiced Cider.exe a partir de programa.cs.
+﻿# Crea Administrador.exe y launcher\Pugcraft.exe a partir de programa.cs.
 # Usa el compilador que ya trae Windows (.NET Framework 4): no hay que instalar nada.
 #   powershell -ExecutionPolicy Bypass -File exe\compilar.ps1 [-Version 1.2.0]
 param([string]$Version = '0.0.0', [string]$Destino = '')
@@ -7,7 +7,7 @@ $Raiz = Split-Path -Parent $PSScriptRoot
 if (-not $Destino) { $Destino = $Raiz }
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { throw "No encontré el compilador de .NET Framework 4: $csc" }
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('cider-exe-' + [guid]::NewGuid().ToString('N'))
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('pugcraft-exe-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp, (Join-Path $Destino 'launcher') -Force | Out-Null
 try {
     # asInvoker: nunca pide permisos de administrador de Windows
@@ -20,10 +20,10 @@ try {
 </assembly>
 '@)
     foreach ($p in @(
-        @{ exe = 'Administrador.exe'; titulo = 'Spiced Cider - Administrador'; extra = '/define:ADMIN' }
-        @{ exe = 'launcher\Spiced Cider.exe'; titulo = 'Spiced Cider'; extra = '/define:JUGADOR' }
+        @{ exe = 'Administrador.exe'; titulo = 'Pugcraft - Administrador'; extra = '/define:ADMIN' }
+        @{ exe = 'launcher\Pugcraft.exe'; titulo = 'Pugcraft'; extra = '/define:JUGADOR' }
     )) {
-        $info = "using System.Reflection;`n[assembly: AssemblyTitle(`"$($p.titulo)`")]`n[assembly: AssemblyProduct(`"Spiced Cider`")]`n[assembly: AssemblyVersion(`"$Version.0`")]`n[assembly: AssemblyInformationalVersion(`"$Version`")]"
+        $info = "using System.Reflection;`n[assembly: AssemblyTitle(`"$($p.titulo)`")]`n[assembly: AssemblyProduct(`"Pugcraft`")]`n[assembly: AssemblyVersion(`"$Version.0`")]`n[assembly: AssemblyInformationalVersion(`"$Version`")]"
         [System.IO.File]::WriteAllText("$tmp\info.cs", $info)
         $sal = Join-Path $Destino $p.exe
         & $csc /nologo /target:winexe /optimize+ /codepage:65001 $p.extra "/out:$sal" "/win32icon:$Raiz\launcher\app\icono.ico" "/win32manifest:$tmp\app.manifest" `

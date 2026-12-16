@@ -1,4 +1,4 @@
-﻿# Spiced Cider - motor de administrador.
+﻿# Pugcraft - motor de administrador.
 # Lo normal es usar la ventana (Administrador.exe). Desde consola tambien funciona:
 #   admin.ps1                 menu sencillo
 #   admin.ps1 cambios         muestra que se subiria, sin subir nada
@@ -78,19 +78,19 @@ function Read-Peticion {
 # ---------------------------------------------------------------- configuracion
 function New-DefaultConfig {
     [ordered]@{
-        PackDir   = (Join-Path $env:APPDATA 'ModrinthApp\profiles\Spiced Cider (1)')
-        PackName  = 'Spiced Cider'
+        PackDir   = (Join-Path $env:APPDATA 'ModrinthApp\profiles\Pugcraft')
+        PackName  = 'Pugcraft'
         Mode      = 'local'
         LocalDir  = ''
         Version   = '1.0.0'
         Minecraft = '1.21.1'
         NeoForge  = '21.1.267'
         VpsHost   = ''
-        VpsUser   = 'cider'
+        VpsUser   = 'pugcraft'
         VpsPort   = 22
         RemoteDir = ''
         PublicUrl = ''
-        KeyFile   = (Join-Path $HOME '.ssh\cider_admin')
+        KeyFile   = (Join-Path $HOME '.ssh\pugcraft_admin')
         FreesmDir = (Join-Path $Tool 'FreesmLauncher')
         RamMB     = 6144
         Include   = @('mods', 'config', 'defaultconfigs', 'resourcepacks', 'shaderpacks', 'options.txt')
@@ -178,7 +178,7 @@ function Invoke-Configurar {
     if (-not (Test-Path -LiteralPath $cfg.KeyFile)) {
         New-Item -ItemType Directory -Force -Path (Split-Path $cfg.KeyFile) | Out-Null
         # cmd pasa bien la contrasena vacia ("") a ssh-keygen en cualquier version de PowerShell
-        cmd /c "ssh-keygen -t ed25519 -f `"$($cfg.KeyFile)`" -N `"`" -C cider-admin" | Out-Null
+        cmd /c "ssh-keygen -t ed25519 -f `"$($cfg.KeyFile)`" -N `"`" -C pugcraft-admin" | Out-Null
         Say "Clave SSH creada: $($cfg.KeyFile)" 'Green'
     }
     if ($cfg.Mode -ne 'vps') { Reset-Publicado }
@@ -424,7 +424,7 @@ function Get-LauncherFiles($cfg, [string]$stage) {
 
 function Publish-Launcher($cfg) {
     Set-Tarea 'Preparando el launcher de los jugadores' 86
-    $stage = Join-Path $env:TEMP 'cider-launcher'
+    $stage = Join-Path $env:TEMP 'pugcraft-launcher'
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
     New-Item -ItemType Directory -Path $stage | Out-Null
     $files = Get-LauncherFiles $cfg $stage
@@ -466,38 +466,38 @@ function Publish-Launcher($cfg) {
             [System.IO.File]::Copy($f.Path, $dst, $true)
         }
         Set-Tarea 'Subiendo el launcher al servidor' 90
-        $tar = Join-Path $stage 'cider-launcher.tar'
+        $tar = Join-Path $stage 'pugcraft-launcher.tar'
         & tar -cf $tar -C (Join-Path $stage 'tree') launcher
         if ($LASTEXITCODE -ne 0) { throw 'tar falló al empaquetar el launcher.' }
         $upload = @($tar)
         if ($borrados.Count -gt 0) {
-            Write-Text (Join-Path $stage 'cider-launcher-borrar.txt') (($borrados -join "`n") + "`n")
-            $upload += (Join-Path $stage 'cider-launcher-borrar.txt')
+            Write-Text (Join-Path $stage 'pugcraft-launcher-borrar.txt') (($borrados -join "`n") + "`n")
+            $upload += (Join-Path $stage 'pugcraft-launcher-borrar.txt')
         }
         $d = $cfg.RemoteDir.TrimEnd('/')
         $apply = @"
 set -e
 D='$d'
 cd ~
-tar -xf cider-launcher.tar -C "`$D"; rm -f cider-launcher.tar
+tar -xf pugcraft-launcher.tar -C "`$D"; rm -f pugcraft-launcher.tar
 chmod -R a+rX "`$D/launcher"
-if [ -f cider-launcher-borrar.txt ]; then
+if [ -f pugcraft-launcher-borrar.txt ]; then
   ( cd "`$D" && while IFS= read -r f; do
       case "`$f" in ''|/*|*..*) continue;; esac
       rm -f -- "launcher/`$f"
-    done < ~/cider-launcher-borrar.txt
+    done < ~/pugcraft-launcher-borrar.txt
     find launcher -mindepth 1 -type d -empty -delete )
-  rm -f cider-launcher-borrar.txt
+  rm -f pugcraft-launcher-borrar.txt
 fi
-rm -f cider-launcher-aplicar.sh
+rm -f pugcraft-launcher-aplicar.sh
 echo LAUNCHER_OK
 "@
-        Write-Text (Join-Path $stage 'cider-launcher-aplicar.sh') $apply
-        $upload += (Join-Path $stage 'cider-launcher-aplicar.sh')
+        Write-Text (Join-Path $stage 'pugcraft-launcher-aplicar.sh') $apply
+        $upload += (Join-Path $stage 'pugcraft-launcher-aplicar.sh')
         $target = "$($cfg.VpsUser)@$($cfg.VpsHost)"
         & scp -i $cfg.KeyFile -P $cfg.VpsPort -o StrictHostKeyChecking=accept-new @upload "${target}:~/"
         if ($LASTEXITCODE -ne 0) { throw 'La subida del launcher falló.' }
-        $res = & ssh -i $cfg.KeyFile -p $cfg.VpsPort $target 'sh ~/cider-launcher-aplicar.sh'
+        $res = & ssh -i $cfg.KeyFile -p $cfg.VpsPort $target 'sh ~/pugcraft-launcher-aplicar.sh'
         if ($LASTEXITCODE -ne 0 -or ($res -notcontains 'LAUNCHER_OK')) { throw "El VPS no confirmó la subida del launcher: $res" }
     }
     Write-Text $LauDb (ConvertTo-Json -InputObject @($files | ForEach-Object { [pscustomobject]@{ p = $_.Rel; h = $_.H } }) -Compress)
@@ -651,7 +651,7 @@ function Publish-Comunidad($cfg) {
     $o = [ordered]@{ servidor = [string]$c.servidor; aviso = [string]$c.aviso; mantenimiento = [bool]$c.mantenimiento; normas = [string]$c.normas
                      discord = [string]$c.discord; web = [string]$c.web; ramMB = [int]$cfg.RamMB
                      mods = @($mods | Sort-Object n) }
-    $f = Join-Path $env:TEMP 'cider-comunidad.json'
+    $f = Join-Path $env:TEMP 'pugcraft-comunidad.json'
     Write-Text $f (ConvertTo-Json -InputObject $o -Depth 4 -Compress)
     try {
         if ($cfg.Mode -eq 'local') {
@@ -661,7 +661,7 @@ function Publish-Comunidad($cfg) {
             $target = "$($cfg.VpsUser)@$($cfg.VpsHost)"; $d = $cfg.RemoteDir.TrimEnd('/')
             & scp -i $cfg.KeyFile -P $cfg.VpsPort -o StrictHostKeyChecking=accept-new $f "${target}:~/"
             if ($LASTEXITCODE -ne 0) { throw 'No se pudo subir la información de la comunidad.' }
-            $res = & ssh -i $cfg.KeyFile -p $cfg.VpsPort $target "chmod a+r cider-comunidad.json && mv -f cider-comunidad.json '$d/comunidad.json' && echo COMUNIDAD_OK"
+            $res = & ssh -i $cfg.KeyFile -p $cfg.VpsPort $target "chmod a+r pugcraft-comunidad.json && mv -f pugcraft-comunidad.json '$d/comunidad.json' && echo COMUNIDAD_OK"
             if ($res -notcontains 'COMUNIDAD_OK') { throw "El VPS no confirmó el cambio: $res" }
         }
     } finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
@@ -734,9 +734,9 @@ function Publish-Local($cfg, $scan, $diff, $stage) {
     Get-ChildItem -LiteralPath $dest -Directory -Recurse -Force | Sort-Object { $_.FullName.Length } -Descending |
         Where-Object { $_.Name -ne 'launcher' -and @(Get-ChildItem -LiteralPath $_.FullName -Force).Count -eq 0 } | Remove-Item -Force
     # el indice y el pack van al final: hasta entonces los jugadores siguen viendo la version anterior
-    [System.IO.File]::Copy((Join-Path $stage 'cider-index.toml'), (Join-Path $dest 'index.toml'), $true)
-    [System.IO.File]::Copy((Join-Path $stage 'cider-pack.toml'), (Join-Path $dest 'pack.toml'), $true)
-    [System.IO.File]::Copy((Join-Path $stage 'cider-changelog.txt'), (Join-Path $dest 'changelog.txt'), $true)
+    [System.IO.File]::Copy((Join-Path $stage 'pugcraft-index.toml'), (Join-Path $dest 'index.toml'), $true)
+    [System.IO.File]::Copy((Join-Path $stage 'pugcraft-pack.toml'), (Join-Path $dest 'pack.toml'), $true)
+    [System.IO.File]::Copy((Join-Path $stage 'pugcraft-changelog.txt'), (Join-Path $dest 'changelog.txt'), $true)
 }
 
 function Get-CambiosResumen($cfg, $scan, $cur, $diff) {
@@ -778,7 +778,7 @@ function Invoke-Publicar {
         # se publica desde la copia guardada; la carpeta del modpack no se toca
         $copia = Read-Copia $Restaurar
         $cur = $copia.Cur; $mc = [string]$copia.Datos.minecraft; $neo = [string]$copia.Datos.neoforge
-        $arbol = Join-Path $env:TEMP 'cider-restaurar'
+        $arbol = Join-Path $env:TEMP 'pugcraft-restaurar'
         if (Test-Path -LiteralPath $arbol) { Remove-Item -LiteralPath $arbol -Recurse -Force }
         $diff = Get-Diff $cur
         foreach ($rel in $diff.Changed) {
@@ -820,20 +820,20 @@ function Invoke-Publicar {
         [void]$sb.Append("`n[[files]]`nfile = $(ConvertTo-TomlString $rel)`nhash = `"$($cur[$rel].h)`"`n")
         if ($preserve.ContainsKey($rel)) { [void]$sb.Append("preserve = true`n") }
     }
-    $stage = Join-Path $env:TEMP 'cider-publicar'
+    $stage = Join-Path $env:TEMP 'pugcraft-publicar'
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
     New-Item -ItemType Directory -Path $stage | Out-Null
-    $indexPath = Join-Path $stage 'cider-index.toml'
+    $indexPath = Join-Path $stage 'pugcraft-index.toml'
     Write-Text $indexPath $sb.ToString()
     $indexHash = (Get-FileHash -LiteralPath $indexPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $pack = "name = $(ConvertTo-TomlString $cfg.PackName)`nversion = $(ConvertTo-TomlString $newVersion)`npack-format = `"packwiz:1.1.0`"`n`n[index]`nfile = `"index.toml`"`nhash-format = `"sha256`"`nhash = `"$indexHash`"`n`n[versions]`nminecraft = $(ConvertTo-TomlString $mc)`nneoforge = $(ConvertTo-TomlString $neo)`n"
-    Write-Text (Join-Path $stage 'cider-pack.toml') $pack
+    Write-Text (Join-Path $stage 'pugcraft-pack.toml') $pack
 
     # changelog (el mensaje puede tener varias lineas)
     $msgLimpio = (($msg -replace "`r", '') -split "`n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' }) -join "`n"
     $entry = "== $newVersion  ($(Get-Date -Format 'yyyy-MM-dd HH:mm'))`n$msgLimpio`n+$($diff.Changed.Count) archivos cambiados, -$($diff.Removed.Count) borrados`n`n"
     $prev = if (Test-Path -LiteralPath $LogPath) { [System.IO.File]::ReadAllText($LogPath) } else { '' }
-    Write-Text (Join-Path $stage 'cider-changelog.txt') ($entry + $prev)
+    Write-Text (Join-Path $stage 'pugcraft-changelog.txt') ($entry + $prev)
 
     Set-Tarea 'Subiendo los cambios' 25
     if ($cfg.Mode -eq 'local') {
@@ -844,44 +844,44 @@ function Invoke-Publicar {
             $list = Join-Path $stage 'lista.txt'
             Write-Text $list (($diff.Changed -join "`n") + "`n")
             Say 'Empaquetando archivos...'; Set-Tarea 'Empaquetando archivos' 30
-            & tar -cf (Join-Path $stage 'cider-upload.tar') -C $scan.Root -T $list
+            & tar -cf (Join-Path $stage 'pugcraft-upload.tar') -C $scan.Root -T $list
             if ($LASTEXITCODE -ne 0) { throw 'tar falló al empaquetar los archivos.' }
-            $upload += (Join-Path $stage 'cider-upload.tar')
+            $upload += (Join-Path $stage 'pugcraft-upload.tar')
         }
         if ($diff.Removed.Count -gt 0) {
-            Write-Text (Join-Path $stage 'cider-borrar.txt') (($diff.Removed -join "`n") + "`n")
-            $upload += (Join-Path $stage 'cider-borrar.txt')
+            Write-Text (Join-Path $stage 'pugcraft-borrar.txt') (($diff.Removed -join "`n") + "`n")
+            $upload += (Join-Path $stage 'pugcraft-borrar.txt')
         }
         $d = $cfg.RemoteDir.TrimEnd('/')
         $apply = @"
 set -e
 D='$d'
 cd ~
-if [ -f cider-upload.tar ]; then tar -xf cider-upload.tar -C "`$D"; rm -f cider-upload.tar; fi
+if [ -f pugcraft-upload.tar ]; then tar -xf pugcraft-upload.tar -C "`$D"; rm -f pugcraft-upload.tar; fi
 chmod -R a+rX "`$D"
-mv -f cider-index.toml "`$D/index.toml"
-mv -f cider-pack.toml "`$D/pack.toml"
-mv -f cider-changelog.txt "`$D/changelog.txt"
+mv -f pugcraft-index.toml "`$D/index.toml"
+mv -f pugcraft-pack.toml "`$D/pack.toml"
+mv -f pugcraft-changelog.txt "`$D/changelog.txt"
 chmod a+r "`$D/index.toml" "`$D/pack.toml" "`$D/changelog.txt"
-if [ -f cider-borrar.txt ]; then
+if [ -f pugcraft-borrar.txt ]; then
   ( cd "`$D" && while IFS= read -r f; do
       case "`$f" in ''|/*|*..*|index.toml|pack.toml|comunidad.json|launcher/*) continue;; esac
       rm -f -- "`$f"
-    done < ~/cider-borrar.txt
+    done < ~/pugcraft-borrar.txt
     find . -mindepth 1 -type d -empty -delete )
-  rm -f cider-borrar.txt
+  rm -f pugcraft-borrar.txt
 fi
-rm -f cider-aplicar.sh
+rm -f pugcraft-aplicar.sh
 echo PUBLICADO_OK
 "@
-        Write-Text (Join-Path $stage 'cider-aplicar.sh') $apply
-        $upload += (Join-Path $stage 'cider-index.toml'), (Join-Path $stage 'cider-pack.toml'),
-                   (Join-Path $stage 'cider-changelog.txt'), (Join-Path $stage 'cider-aplicar.sh')
+        Write-Text (Join-Path $stage 'pugcraft-aplicar.sh') $apply
+        $upload += (Join-Path $stage 'pugcraft-index.toml'), (Join-Path $stage 'pugcraft-pack.toml'),
+                   (Join-Path $stage 'pugcraft-changelog.txt'), (Join-Path $stage 'pugcraft-aplicar.sh')
         $target = "$($cfg.VpsUser)@$($cfg.VpsHost)"
         Say 'Subiendo al VPS...'; Set-Tarea 'Subiendo al servidor' 40
         & scp -i $cfg.KeyFile -P $cfg.VpsPort -o StrictHostKeyChecking=accept-new @upload "${target}:~/"
         if ($LASTEXITCODE -ne 0) { throw 'La subida falló. No se cambió nada para los jugadores.' }
-        $res = & ssh -i $cfg.KeyFile -p $cfg.VpsPort $target 'sh ~/cider-aplicar.sh'
+        $res = & ssh -i $cfg.KeyFile -p $cfg.VpsPort $target 'sh ~/pugcraft-aplicar.sh'
         if ($LASTEXITCODE -ne 0 -or ($res -notcontains 'PUBLICADO_OK')) { throw "El VPS no confirmó la publicación: $res" }
     }
 

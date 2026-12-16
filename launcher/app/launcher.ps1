@@ -1,4 +1,4 @@
-﻿# launcher.ps1 - ventana de Spiced Cider para jugadores.
+﻿# launcher.ps1 - ventana de Pugcraft para jugadores.
 # Levanta un servidor local en 127.0.0.1, abre la ventana y atiende sus peticiones.
 # La instalacion, la actualizacion y el arranque del juego los hace trabajador.ps1.
 param(
@@ -24,14 +24,16 @@ if (-not $Servidor) {
 }
 if (-not $Servidor) { throw 'Falta la direccion del servidor (servidor.json).' }
 $Servidor = $Servidor.TrimEnd('/')
-if (-not $Datos) { $Datos = Join-Path $env:LOCALAPPDATA 'SpicedCider' }
+# una instalacion hecha con el nombre anterior (SpicedCider) sigue en su carpeta hasta que se abra Pugcraft.exe
+$viejo = Join-Path $env:LOCALAPPDATA 'SpicedCider'
+if (-not $Datos) { $Datos = if ((Split-Path -Parent $Raiz) -eq $viejo) { $viejo } else { Join-Path $env:LOCALAPPDATA 'Pugcraft' } }
 
 $EstadoDir     = Join-Path $Datos 'estado'
 $TrabajoPath   = Join-Path $EstadoDir 'trabajo.json'
 $InstaladoPath = Join-Path $Datos 'instalado.json'
 $ConfigPath    = Join-Path $Datos 'config.json'
 $FreesmDir     = Join-Path $Datos 'freesm'
-$Mc            = Join-Path (Join-Path (Join-Path $FreesmDir 'instances') 'SpicedCider') '.minecraft'
+$Mc            = Join-Path (Join-Path (Join-Path $FreesmDir 'instances') (Get-InstId $FreesmDir)) '.minecraft'
 New-Item -ItemType Directory -Force -Path $EstadoDir | Out-Null
 
 # ------------------------------------------------------------------ configuracion del jugador
@@ -62,7 +64,7 @@ $script:Remoto = $null; $script:Novedades = @(); $script:ServidorOk = $null; $sc
 function Start-Descarga([string]$ruta) {
     $wc = New-Object System.Net.WebClient
     $wc.Encoding = [System.Text.Encoding]::UTF8
-    $wc.Headers.Add('User-Agent', 'SpicedCider-Launcher')
+    $wc.Headers.Add('User-Agent', 'Pugcraft-Launcher')
     $wc.DownloadStringTaskAsync([uri]("$Servidor/$ruta" + '?_=' + [DateTime]::UtcNow.Ticks))
 }
 
@@ -174,7 +176,7 @@ function Get-Miniatura([string]$f) {
 function New-Informe {
     $cfg = Get-Cfg; $ins = Read-JsonSafe $InstaladoPath
     $b = New-Object System.Collections.Generic.List[string]
-    $b.Add("INFORME DE SPICED CIDER  $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+    $b.Add("INFORME DE PUGCRAFT  $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
     $b.Add("Jugador: $($cfg.nombre) ($($cfg.tipo))   Memoria: $($cfg.ramMB) MB de $($script:RamTotalMB) MB")
     $b.Add("Windows: $([Environment]::OSVersion.VersionString)   Modpack instalado: $(if ($ins) { $ins.version } else { 'ninguno' })   Publicado: $(if ($script:Remoto) { $script:Remoto.version } else { 'sin conexion' })")
     $fallo = Get-ChildItem -LiteralPath (Join-Path $Mc 'crash-reports') -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -307,7 +309,7 @@ $Api = {
             if ($IsWin -and -not $Prueba) { Start-Process -FilePath 'explorer.exe' -ArgumentList "/select,`"$f`"" }
             return @{ ok = $true; ruta = $f }
         }
-        'salir' { $script:CiderStop = $true; return @{ ok = $true } }
+        'salir' { $script:PugStop = $true; return @{ ok = $true } }
         default { throw "Ruta desconocida: $ruta" }
     }
 }
@@ -316,10 +318,16 @@ $Api = {
 function Initialize-Acceso {
     if (-not $IsWin -or $Prueba) { return }
     $cfg = Get-Cfg
-    $exe = Join-Path $Raiz 'Spiced Cider.exe'
+    $exe = Join-Path $Raiz 'Pugcraft.exe'
+    $esc = [Environment]::GetFolderPath('Desktop'); $lnkViejo = Join-Path $esc 'Spiced Cider.lnk'
     $hayExe = Test-Path -LiteralPath $exe
     try {
-        $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Spiced Cider.lnk'
+        $lnk = Join-Path $esc 'Pugcraft.lnk'
+        # el acceso directo con el nombre anterior apunta a una carpeta que ya no existe: se cambia por el nuevo
+        if ($hayExe -and (Test-Path -LiteralPath $lnkViejo)) {
+            $v = (New-Object -ComObject WScript.Shell).CreateShortcut($lnkViejo)
+            if ("$($v.TargetPath) $($v.Arguments)" -match 'SpicedCider|Spiced Cider|arranque\.ps1') { Remove-Item -LiteralPath $lnkViejo -Force; $cfg.acceso = $false }
+        }
         $hay = Test-Path -LiteralPath $lnk
         # ya se creo una vez: si lo borraron no se repone, y si es de la version con .bat se cambia por el .exe
         if ($cfg.acceso -and -not ($hay -and $hayExe)) { return }
@@ -329,7 +337,7 @@ function Initialize-Acceso {
             $s.Arguments = if ($hayExe) { '' } else { "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $Raiz 'arranque.ps1')`"" }
             $s.WorkingDirectory = $Raiz
             $ico = Join-Path $App 'icono.ico'; if (Test-Path -LiteralPath $ico) { $s.IconLocation = $ico }
-            $s.WindowStyle = 7; $s.Description = 'Spiced Cider'
+            $s.WindowStyle = 7; $s.Description = 'Pugcraft'
             $s.Save()
         }
         if (-not $cfg.acceso) { $cfg.acceso = $true; Save-Cfg $cfg }
@@ -337,8 +345,8 @@ function Initialize-Acceso {
 }
 
 Initialize-Acceso
-$token = New-CiderToken
-$srv = New-CiderListener $PuertoBase
+$token = New-PugToken
+$srv = New-PugListener $PuertoBase
 $url = "http://127.0.0.1:$($srv.Port)/"
 if ($SinVentana) { Write-Host "URL=$url TOKEN=$token" }
 $ventana = $null; $inicio = Get-Date
@@ -348,12 +356,12 @@ $tick = {
     if ($SinVentana) { return }
     $seg = ((Get-Date) - $inicio).TotalSeconds
     $ventanaViva = ($ventana -and -not $ventana.HasExited)
-    if ($ventana -and $ventana.HasExited -and $seg -gt 8) { $script:CiderStop = $true; return }
-    if (-not $ventanaViva -and ((Get-Date) - $script:Latido).TotalSeconds -gt 60 -and $seg -gt 60) { $script:CiderStop = $true }
+    if ($ventana -and $ventana.HasExited -and $seg -gt 8) { $script:PugStop = $true; return }
+    if (-not $ventanaViva -and ((Get-Date) - $script:Latido).TotalSeconds -gt 60 -and $seg -gt 60) { $script:PugStop = $true }
 }
 
 try {
-    Start-CiderLoop -Srv $srv -UiDir (Join-Path $App 'ui') -Api $Api -Token $token -OnTick $tick
+    Start-PugLoop -Srv $srv -UiDir (Join-Path $App 'ui') -Api $Api -Token $token -OnTick $tick
 } finally {
     try { $srv.Listener.Stop() } catch { }
     $t = Read-JsonSafe $TrabajoPath

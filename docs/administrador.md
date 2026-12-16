@@ -1,4 +1,4 @@
-# Spiced Cider: guía de administrador
+# Pugcraft: guía de administrador
 
 Tú editas el modpack como siempre, en tu carpeta de Modrinth. Cuando quieras mandar una actualización abres **Administrador.exe**, escribes qué cambió y pulsas **Publicar**. Tus amigos la reciben sola la próxima vez que pulsen Jugar.
 
@@ -24,7 +24,7 @@ Los mods aparecen con su nombre. **Escribirlo con los cambios** redacta el mensa
 **Comunidad.** Anuncio, mantenimiento, dirección del servidor de Minecraft, Discord, página web y normas. **Publicar para todos** lo envía al momento, sin sacar una versión nueva. Para anunciar cada versión en Discord, crea un webhook en tu canal y pégalo aquí. En modo de prueba no se avisa en Discord.
 
 **Jugadores.**
-- *Programa para tus amigos:* crea `admin/Spiced Cider.exe`, un solo archivo con la dirección de tu servidor dentro. Pásalo por Discord o Drive; Gmail no deja enviar archivos `.exe`. No lo subas a un sitio público.
+- *Programa para tus amigos:* crea `admin/Pugcraft.exe`, un solo archivo con la dirección de tu servidor dentro. Pásalo por Discord o Drive; Gmail no deja enviar archivos `.exe`. No lo subas a un sitio público.
 - *Servidor:* en modo de prueba, enciende o apaga el servidor local. Con VPS, comprueba la conexión.
 - *Probar como un amigo:* abre el launcher con una instalación aparte, como si entrara alguien nuevo. No toca tu juego.
 - *Launcher en el servidor:* sube el launcher y sus herramientas (también se sube solo al publicar).
@@ -33,7 +33,7 @@ Los mods aparecen con su nombre. **Escribirlo con los cambios** redacta el mensa
 
 ## Probar primero en tu PC (sin VPS)
 
-1. Abre **Administrador.exe**. Si el punto naranja aparece en Ajustes, entra y pulsa **Usar el modo de prueba**.
+1. Abre **Administrador.exe**. Si aparece un punto blanco en Ajustes, entra y pulsa **Usar el modo de prueba**.
 2. En **Publicar** pulsa **Publicar** con el mensaje «primera versión». Copia todo el pack a `admin/web`; la primera vez tarda un rato.
 3. En **Jugadores** pulsa **Probar como un amigo**. Se abre el launcher de los jugadores: pon un nombre, pulsa Instalar y jugar, y espera. La primera vez descarga Java, Freesm y los mods desde tu propio PC.
 4. Prueba una actualización: cambia o quita un mod en tu carpeta de Modrinth, publica, y vuelve a pulsar Jugar en la ventana de prueba. Debe bajar solo lo que cambió.
@@ -53,9 +53,9 @@ Necesitas un VPS con Ubuntu o Debian y acceso como root.
 1. Sube `vps/instalar-vps.sh` al VPS.
 2. Ejecútalo con tu clave entre comillas:
    ```
-   sudo bash instalar-vps.sh "ssh-ed25519 AAAA... cider-admin"
+   sudo bash instalar-vps.sh "ssh-ed25519 AAAA... pugcraft-admin"
    ```
-3. Al final imprime la **URL pública**, la **carpeta** y el usuario `cider`.
+3. Al final imprime la **URL pública**, la **carpeta** y el usuario `pugcraft`.
 
 La URL lleva una parte secreta al azar. Funciona como contraseña del pack: compártela solo con tus amigos. Si vuelves a ejecutar el script, la URL no cambia.
 
@@ -90,7 +90,7 @@ Cámbiala en **Ajustes** y publica junto con algún cambio del modpack. El insta
 
 ## Actualizar el panel
 
-Descarga el nuevo `Spiced-Cider-Admin` de GitHub, cierra el panel y copia el contenido sobre tu carpeta, reemplazando archivos. Tu configuración y tu historial se conservan. Después publica, o usa **Jugadores > Launcher en el servidor**, para que tus amigos reciban el launcher nuevo.
+Descarga el nuevo `Pugcraft-Admin` de GitHub, cierra el panel y copia el contenido sobre tu carpeta, reemplazando archivos. Tu configuración y tu historial se conservan. Después publica, o usa **Jugadores > Launcher en el servidor**, para que tus amigos reciban el launcher nuevo.
 
 ## Si algo sale mal
 
