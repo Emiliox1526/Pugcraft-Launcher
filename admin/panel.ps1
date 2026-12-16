@@ -35,9 +35,8 @@ $script:Latido = Get-Date
 
 # ------------------------------------------------------------------ configuracion
 function Get-AdminCfg {
-    $appdata = if ($env:APPDATA) { $env:APPDATA } else { $HOME }
     $d = [ordered]@{
-        PackDir = (Join-Path $appdata 'ModrinthApp\profiles\Pugcraft'); PackName = 'Pugcraft'; Mode = 'local'
+        PackDir = ''; PackName = 'Pugcraft'; Mode = 'local'
         LocalDir = ''; Version = '1.0.0'; VpsHost = ''; VpsUser = 'pugcraft'; VpsPort = 22; RemoteDir = ''; PublicUrl = ''
         KeyFile = (Join-Path $HOME '.ssh\pugcraft_admin'); FreesmDir = (Join-Path $Tool 'FreesmLauncher')
         Minecraft = '1.21.1'; NeoForge = '21.1.267'; RamMB = 6144; CopiasMax = 5; DiscordWebhook = ''; Comunidad = $null
@@ -206,7 +205,7 @@ function Get-EstadoUi {
     if ($script:PruebaPid -and (Test-Vivo $script:PruebaPid)) { $prueba = $true }
     @{
         modo = [string]$cfg.Mode; configurado = $configurado; version = [string]$cfg.Version; nombre = [string]$cfg.PackName
-        packDir = [string]$cfg.PackDir; packOk = (Test-Path -LiteralPath ([string]$cfg.PackDir))
+        packDir = [string]$cfg.PackDir; packOk = [bool]($cfg.PackDir -and (Test-Path -LiteralPath ([string]$cfg.PackDir)))
         publicUrl = [string]$cfg.PublicUrl
         ajustes = @{ packDir = [string]$cfg.PackDir; vpsHost = [string]$cfg.VpsHost; vpsUser = [string]$cfg.VpsUser; vpsPort = [int]$cfg.VpsPort
                      remoteDir = [string]$cfg.RemoteDir; publicUrl = [string]$cfg.PublicUrl; freesmDir = [string]$cfg.FreesmDir
@@ -291,6 +290,17 @@ function Get-Perfiles {
             }
         }
     }
+}
+
+# Primera vez: si en este PC hay un solo modpack se usa ese; si hay varios, se elige en Ajustes.
+# La 1.4.0 proponia una carpeta 'Pugcraft' que nadie habia elegido: si no existe, cuenta como vacia.
+function Initialize-PackDir {
+    $dir = [string](Get-AdminCfg).PackDir
+    $inventada = $env:APPDATA -and $dir -eq (Join-Path $env:APPDATA 'ModrinthApp\profiles\Pugcraft') -and -not (Test-Path -LiteralPath $dir)
+    if ($dir -and -not $inventada) { return }
+    $p = @(Get-Perfiles)
+    $nueva = if ($p.Count -eq 1) { [string]$p[0].ruta } else { '' }
+    if ($nueva -ne $dir) { Save-AdminCfg @{ PackDir = $nueva } }
 }
 
 function Test-Conexion {
@@ -419,6 +429,7 @@ if (-not $SinVentana) {
     if (-not $tengo) { exit 0 }
 }
 try {
+    try { Initialize-PackDir } catch { }
     $token = New-PugToken
     $srv = New-PugListener $PuertoBase
     $url = "http://127.0.0.1:$($srv.Port)/"

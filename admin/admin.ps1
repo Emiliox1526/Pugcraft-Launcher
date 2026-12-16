@@ -78,7 +78,7 @@ function Read-Peticion {
 # ---------------------------------------------------------------- configuracion
 function New-DefaultConfig {
     [ordered]@{
-        PackDir   = (Join-Path $env:APPDATA 'ModrinthApp\profiles\Pugcraft')
+        PackDir   = ''
         PackName  = 'Pugcraft'
         Mode      = 'local'
         LocalDir  = ''
@@ -198,7 +198,8 @@ function Invoke-Configurar {
 
 # ---------------------------------------------------------------- escaneo y hashes del modpack
 function Get-PackFiles($cfg) {
-    if (-not (Test-Path -LiteralPath $cfg.PackDir)) { throw "No existe la carpeta del modpack: $($cfg.PackDir)" }
+    if (-not $cfg.PackDir) { throw 'Elige la carpeta del modpack en Ajustes.' }
+    if (-not (Test-Path -LiteralPath $cfg.PackDir)) { throw "No existe la carpeta del modpack: $($cfg.PackDir). Elige otra en Ajustes." }
     $root = (Resolve-Path -LiteralPath $cfg.PackDir).ProviderPath.TrimEnd('\')
     $out = New-Object System.Collections.Generic.List[object]
     foreach ($inc in $cfg.Include) {

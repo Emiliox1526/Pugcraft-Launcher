@@ -441,7 +441,7 @@ function render() {
   if (tareaVista && tareaVista.activa && !t.activa && (t.nombre === 'publicar' || t.nombre === 'restaurar') && !t.error) { historialVisto = null; $('#mensaje').value = ''; versionPropia = false; $('#inputVersion').hidden = true; $('#cambiarNum').hidden = false; escanear(); }
   if (tareaVista && tareaVista.activa && !t.activa && t.nombre === 'cambios') cargarCambios(true);
   tareaVista = { activa: t.activa, nombre: t.nombre };
-  if (!escaneoInicial && !t.activa) { escaneoInicial = true; escanear(); }
+  if (!escaneoInicial && !t.activa && E.packOk) { escaneoInicial = true; escanear(); }
   if (E.cambios && E.cambios.fecha !== cambiosFecha) cargarCambios();
   if (vista === 'publicar') renderPublicar();
   if (vista === 'jugadores') renderJugadores();
@@ -477,7 +477,7 @@ async function cargarCambios(fuerza) {
 }
 function renderLista() {
   const l = $('#lista'), d = cambiosDatos, c = E.cambios;
-  if (!d || !c) { l.innerHTML = '<span class="vacio">Revisando…</span>'; return; }
+  if (!d || !c) { l.innerHTML = '<span class="vacio">' + (E.packOk ? 'Revisando…' : 'Elige tu modpack en Ajustes para ver los cambios.') + '</span>'; return; }
   const filas = [], m = c.mods || { nuevos: [], actualizados: [], quitados: [] };
   const fila = (cl, et, txt, der, tit) => filas.push('<div><span class="etq ' + cl + '">' + et + '</span><span class="ruta" title="' + esc(tit || txt) + '">' + esc(txt) + '</span><span class="peso">' + esc(der || '') + '</span></div>');
   const nm = m.nuevos.length + m.actualizados.length + m.quitados.length;
@@ -523,7 +523,7 @@ function renderPublicar() {
   b.textContent = 'Publicar ' + ($('#verSig').textContent || '');
   let ayuda = '';
   if (!E.configurado) ayuda = 'Antes elige dónde se publica, en Ajustes.';
-  else if (!E.packOk) ayuda = 'No encuentro la carpeta del modpack. Revisa Ajustes.';
+  else if (!E.packOk) ayuda = E.packDir ? 'No encuentro la carpeta del modpack. Elige otra en Ajustes.' : 'Elige tu modpack en Ajustes.';
   else if (ocupado) ayuda = t.nombre === 'cambios' ? 'Revisando los archivos…' : 'Espera a que termine la tarea de arriba.';
   else if (msg.length < 3) ayuda = 'Escribe qué cambió para poder publicar.';
   b.disabled = !!ayuda;
@@ -547,7 +547,7 @@ $('#publicar').addEventListener('click', async () => {
   try { E = await api('publicar', cuerpo); avisoLocal = null; resultado = null; tareaDescartada = 0; render(); refrescar(); }
   catch (e) { $('#errPublicar').textContent = e.message; }
 });
-window.addEventListener('focus', () => { if (E && vista === 'publicar' && !E.tarea.activa && Date.now() - ultimoEscaneo > 20000) escanear(); });
+window.addEventListener('focus', () => { if (E && E.packOk && vista === 'publicar' && !E.tarea.activa && Date.now() - ultimoEscaneo > 20000) escanear(); });
 
 // ------------------------------------------------------------------ historial
 async function cargarHistorial() {
@@ -656,7 +656,7 @@ function cargarAjustes(forzar) {
 function renderAjustes() {
   if (!ajustesCargados) cargarAjustes(true);
   const ocupado = E.tarea.activa;
-  $('#packEstado').innerHTML = E.packOk ? '<span class="ok">Carpeta encontrada.</span>' + (E.cambios ? ' ' + E.cambios.archivosModpack + ' archivos se publican.' : '') : '<span class="mal">No existe esa carpeta.</span> Pon la carpeta del perfil de Modrinth o del modpack.';
+  $('#packEstado').innerHTML = E.packOk ? '<span class="ok">Carpeta encontrada.</span>' + (E.cambios ? ' ' + E.cambios.archivosModpack + ' archivos se publican.' : '') : (E.packDir ? '<span class="mal">No existe esa carpeta.</span>' : '<span class="mal">Falta la carpeta.</span>') + ' Elige tu modpack en la lista de abajo o pega la ruta de su carpeta.';
   $('#freesmEstado').innerHTML = E.freesmOk ? '<span class="ok">Freesm encontrado.</span> De aquí se toma el motor del juego que reciben tus amigos.' : 'No hay un Freesm propio en esa carpeta: se descargará la versión oficial al publicar.';
   $('#localInfo').textContent = E.modo === 'local' && E.configurado ? 'Activo: ' + E.publicUrl : (E.modo === 'local' ? 'Todavía no está activado.' : 'Ahora mismo publicas en tu VPS. Si cambias, se vuelve a subir todo en la próxima publicación.');
   $('#activarLocal').disabled = ocupado || (E.modo === 'local' && E.configurado);

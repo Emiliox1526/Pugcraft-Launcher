@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.4.1
+
+**Administrador**
+
+- El panel ya no propone una carpeta de modpack que no existe. Si en tu PC hay un solo modpack lo usa; si hay varios, lo eliges en **Ajustes**.
+- El cambio de nombre a Pugcraft no toca la carpeta de tu modpack: sigue siendo la de tu perfil de Modrinth.
+
 ## 1.4.0
 
 El launcher pasa a llamarse **Pugcraft**.
