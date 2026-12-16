@@ -6,11 +6,11 @@ Launcher de Minecraft para Windows que mantiene a todos los jugadores de un serv
 
 *Windows Minecraft launcher that keeps every player on the same NeoForge modpack. The admin publishes from a panel; players update when they press Play. The interface and guides are in Spanish.*
 
-![Launcher de los jugadores](docs/launcher.png)
+![Launcher de los jugadores](docs/launcher.jpg)
 
 ## Qué hace
 
-**Para los jugadores:** instala todo solo, se actualiza al jugar, muestra quién está conectado, entra directo al servidor, enseña anuncios y normas, y crea un informe cuando algo falla.
+**Para los jugadores:** instala todo solo, se actualiza al jugar, muestra quién está conectado, entra directo al servidor, enseña anuncios, normas, la lista de mods y las capturas, y crea un informe cuando algo falla.
 
 **Para el administrador:** publica con un botón, resume qué mods cambiaron, avisa si hay mods repetidos, vuelve a una versión anterior, pone el servidor en mantenimiento y anuncia cada versión en Discord.
 

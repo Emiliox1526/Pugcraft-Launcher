@@ -1,5 +1,20 @@
 # Cambios
 
+## 1.3.0
+
+**Jugadores**
+
+- Ventana nueva con la estructura del launcher de Minecraft: la cuenta arriba a la izquierda, secciones a un lado, pestañas, portada grande y el botón Jugar en el centro.
+- Portada propia de Spiced Cider y novedades en tarjetas.
+- Cambiar entre cuenta premium y sin premium desde el menú de la cuenta.
+- Selector de versión: la última, o jugar una vez con la que ya tienes instalada.
+- Pestaña Mods, con la lista del modpack y un buscador.
+- Pestaña Capturas, con las imágenes que haces en el juego con F2.
+
+**Administrador**
+
+- La lista de mods se publica sola, junto con el modpack.
+
 ## 1.2.0
 
 **Jugadores**

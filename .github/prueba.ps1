@@ -77,6 +77,7 @@ try {
     Write-Host '== Comunidad, mods repetidos y vuelta atras'
     $web = Join-Path $cfg.LocalDir 'comunidad.json'
     Assert ((Get-Content -LiteralPath $web -Raw | ConvertFrom-Json).aviso -eq 'Hola') 'anuncio publicado'
+    Assert ((@((Get-Content -LiteralPath $web -Raw | ConvertFrom-Json).mods | ForEach-Object { $_.n }) -join ',') -eq 'tres,uno') 'lista de mods publicada'
     foreach ($n in 'lib-1', 'lib-2') {
         Set-Texto (Join-Path $T "jar\$n\META-INF\neoforge.mods.toml") "[[mods]]`nmodId=`"lib`"`nversion=`"1`"`ndisplayName=`"Libreria`"`n"
         Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem

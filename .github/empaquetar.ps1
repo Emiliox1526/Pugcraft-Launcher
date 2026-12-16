@@ -24,7 +24,7 @@ function Copy-Lista($lista, [string]$quitar, [string]$destino) {
 }
 
 $admin = Join-Path $stage 'Spiced-Cider-Admin'
-Copy-Lista ($archivos | Where-Object { $_ -notmatch '^(\.|exe/|docs/.*\.png)' }) '' $admin
+Copy-Lista ($archivos | Where-Object { $_ -notmatch '^(\.|exe/|docs/.*\.(png|jpg))' }) '' $admin
 & (Join-Path $Raiz 'exe\compilar.ps1') -Version $Version -Destino $admin
 [System.IO.File]::WriteAllText((Join-Path $admin 'VERSION.txt'), $Version)
 . (Join-Path $admin 'launcher\app\servidor.ps1')

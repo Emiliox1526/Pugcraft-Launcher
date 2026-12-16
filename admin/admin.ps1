@@ -640,10 +640,19 @@ function Read-Copia([string]$version) {
 # ---------------------------------------------------------------- comunidad y avisos
 function Publish-Comunidad($cfg) {
     $c = $cfg.Comunidad
+    # mods publicados, para la pestana Mods de los jugadores
+    $mods = @(); $cache = @{}
+    if (Test-Path -LiteralPath $ModsDb) { foreach ($m in (Get-Content -LiteralPath $ModsDb -Raw -Encoding UTF8 | ConvertFrom-Json)) { $cache[$m.h] = $m } }
+    foreach ($e in (Read-Db $PubDb).Values) {
+        if ($e.p -notmatch '^mods/[^/]+\.jar$') { continue }
+        $m = $cache[$e.h]
+        $mods += [pscustomobject]@{ n = $(if ($m -and $m.n) { [string]$m.n } else { [System.IO.Path]::GetFileNameWithoutExtension($e.p) }); v = $(if ($m) { [string]$m.v } else { '' }) }
+    }
     $o = [ordered]@{ servidor = [string]$c.servidor; aviso = [string]$c.aviso; mantenimiento = [bool]$c.mantenimiento; normas = [string]$c.normas
-                     discord = [string]$c.discord; web = [string]$c.web; ramMB = [int]$cfg.RamMB }
+                     discord = [string]$c.discord; web = [string]$c.web; ramMB = [int]$cfg.RamMB
+                     mods = @($mods | Sort-Object n) }
     $f = Join-Path $env:TEMP 'cider-comunidad.json'
-    Write-Text $f (ConvertTo-Json -InputObject $o)
+    Write-Text $f (ConvertTo-Json -InputObject $o -Depth 4 -Compress)
     try {
         if ($cfg.Mode -eq 'local') {
             [void][System.IO.Directory]::CreateDirectory($cfg.LocalDir)

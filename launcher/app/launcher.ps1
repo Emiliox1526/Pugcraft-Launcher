@@ -77,6 +77,7 @@ function Update-Remoto {
                     $r = @{ version = ''; minecraft = ''; neoforge = '' }
                     $txt = [string]$t.Result
                     if ($txt -match '(?m)^version\s*=\s*"([^"]+)"') { $r.version = $Matches[1] }
+                    if ($txt -match '(?m)^minecraft\s*=\s*"([^"]+)"') { $r.minecraft = $Matches[1] }
                     $script:Remoto = $r
                 }
             } elseif ($ok -and $k -eq 'log') { $script:Novedades = ConvertFrom-Changelog ([string]$t.Result) 15 }
@@ -140,6 +141,35 @@ function Get-ComunidadUi {
     }
 }
 
+# La lista de mods llega con los datos del servidor; si falta, se usan los archivos instalados.
+function Get-ModsUi {
+    $l = @(Get-Com 'mods' | Where-Object { $_ -and $_.n })
+    if ($l.Count -eq 0) {
+        $l = @(Get-ChildItem -LiteralPath (Join-Path $Mc 'mods') -Filter *.jar -ErrorAction SilentlyContinue | ForEach-Object { @{ n = $_.BaseName; v = '' } })
+    }
+    @{ mods = @($l) }
+}
+
+function Get-CapturasUi {
+    $l = @(Get-ChildItem -LiteralPath (Join-Path $Mc 'screenshots') -Filter *.png -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 60)
+    @{ capturas = @($l | ForEach-Object { @{ n = $_.Name; f = $_.LastWriteTime.ToString('yyyy-MM-dd HH:mm') } }) }
+}
+
+# Miniatura de una captura, dentro de la respuesta (asi no se sirve ninguna carpeta del juego).
+function Get-Miniatura([string]$f) {
+    Add-Type -AssemblyName System.Drawing
+    $img = [System.Drawing.Image]::FromFile($f)
+    try {
+        $an = 420; $al = [math]::Max(1, [int]($img.Height * $an / $img.Width))
+        $bm = New-Object System.Drawing.Bitmap $an, $al
+        $g = [System.Drawing.Graphics]::FromImage($bm); $ms = New-Object System.IO.MemoryStream
+        try {
+            $g.DrawImage($img, 0, 0, $an, $al); $bm.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            'data:image/jpeg;base64,' + [Convert]::ToBase64String($ms.ToArray())
+        } finally { $g.Dispose(); $bm.Dispose(); $ms.Dispose() }
+    } finally { $img.Dispose() }
+}
+
 # Junta en un texto lo necesario para ayudar a un jugador, sin su usuario de Windows ni la direccion secreta.
 function New-Informe {
     $cfg = Get-Cfg; $ins = Read-JsonSafe $InstaladoPath
@@ -187,7 +217,7 @@ function Get-EstadoUi {
         nombre = [string]$cfg.nombre; tipo = [string]$cfg.tipo; ramMB = [int]$cfg.ramMB
         primeraVez = (([string]$cfg.nombre -eq '') -and ([string]$cfg.tipo -eq 'offline'))
         instalado = [bool]$ins; versionLocal = $vl; versionRemota = $vr
-        servidorOk = $script:ServidorOk; novedades = @($script:Novedades)
+        minecraft = $(if ($script:Remoto) { $script:Remoto.minecraft } else { '' }); servidorOk = $script:ServidorOk; novedades = @($script:Novedades)
         entrar = [bool]$cfg.entrar; ramTotalMB = $script:RamTotalMB; ramSugerida = (Get-RamSugerida); comunidad = (Get-ComunidadUi)
         premiumListo = (Test-Path -LiteralPath (Join-Path $FreesmDir 'freesmlauncher.exe'))
     }
@@ -263,6 +293,15 @@ $Api = {
             if ($IsWin -and -not $Prueba) { Start-Process $u }
             return @{ ok = $true }
         }
+        'mods' { return (Get-ModsUi) }
+        'capturas' { return (Get-CapturasUi) }
+        'captura' {
+            $n = [string]$cuerpo.nombre
+            $f = Join-Path (Join-Path $Mc 'screenshots') $n
+            if ($n -notmatch '^[^\\/:*?"<>|]+\.png$' -or -not (Test-Path -LiteralPath $f -PathType Leaf)) { throw 'Esa captura ya no está.' }
+            if ($cuerpo.abrir) { if ($IsWin -and -not $Prueba) { Start-Process -FilePath $f }; return @{ ok = $true } }
+            return @{ src = (Get-Miniatura $f) }
+        }
         'informe' {
             $f = New-Informe
             if ($IsWin -and -not $Prueba) { Start-Process -FilePath 'explorer.exe' -ArgumentList "/select,`"$f`"" }
@@ -303,7 +342,7 @@ $srv = New-CiderListener $PuertoBase
 $url = "http://127.0.0.1:$($srv.Port)/"
 if ($SinVentana) { Write-Host "URL=$url TOKEN=$token" }
 $ventana = $null; $inicio = Get-Date
-if (-not $SinVentana) { $ventana = Open-Ventana $url 1080 700 (Join-Path $Datos 'ventana') }
+if (-not $SinVentana) { $ventana = Open-Ventana $url 1200 780 (Join-Path $Datos 'ventana') }
 
 $tick = {
     if ($SinVentana) { return }

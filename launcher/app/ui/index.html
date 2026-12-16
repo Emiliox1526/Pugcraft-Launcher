@@ -7,149 +7,231 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="base.css">
 <style>
-.ventana { display: grid; grid-template-columns: 360px minmax(0, 1fr); height: 100vh; }
+.ventana { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100vh; }
 
-/* la taberna (izquierda) */
-.escenario { background: var(--azul); display: flex; flex-direction: column; min-height: 0; }
-.letrero { align-self: center; position: relative; z-index: 3; margin-top: 38px; padding: 9px 20px 11px; border: 0; cursor: pointer; background: var(--canela); color: #fff; text-align: center;
-  box-shadow: var(--marco), inset 4px 4px 0 #b0714f, inset -4px -4px 0 #6f3f29; }
-.letrero::before, .letrero::after { content: ''; position: absolute; bottom: calc(100% + var(--px)); width: 4px; height: 34px; background: var(--azul-sombra); }
-.letrero::before { left: 24px; } .letrero::after { right: 24px; }
-.letrero b { display: block; font: 400 27px/1 var(--pixel); }
-.letrero span { font-size: 13px; font-weight: 600; }
-.letrero i { display: inline-block; width: 10px; height: 10px; margin-right: 7px; background: #d9c2b6; }
-.letrero.on i { background: #a6ee7c; } .letrero.mal i { background: #ff9a8c; }
-.taza { position: relative; width: 300px; height: 300px; margin: auto auto 0; z-index: 2; flex: none; }
-.taza img { position: absolute; inset: 0; width: 300px; height: 300px; image-rendering: pixelated; }
-.taza .llena { clip-path: inset(var(--nivel, 0%) 0 0 0); transition: clip-path .6s steps(10); }
-.burbuja { position: absolute; width: 8px; height: 8px; background: #fff; opacity: 0; left: var(--x); top: 235px; }
-.trabajando .burbuja { animation: sube 2.6s steps(13) infinite; animation-delay: var(--d); }
-@keyframes sube { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .9; } 100% { transform: translateY(-120px); opacity: 0; } }
-.mesa { margin-top: -44px; padding: 58px 28px 26px; background: var(--azul-hondo); color: #fff; box-shadow: 0 calc(var(--px) * -1) 0 0 var(--azul-sombra); }
-.mesa h1 { font: 400 60px/1 var(--pixel); margin: 0 0 8px; text-shadow: 3px 3px 0 var(--azul-sombra); }
-.mesa p { margin: 0; }
-.mesa .vers { font: 400 26px/1.2 var(--pixel); }
-.mesa .nota { margin-top: 2px; font-size: 14px; color: #dbe5ff; }
-.mesa .nota.nueva { color: #fff; font-weight: 700; }
+/* barra lateral: cuenta, secciones y ajustes */
+.lateral { background: #1e110f; display: flex; flex-direction: column; min-height: 0; position: relative; z-index: 6; }
+.cuenta { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 16px 14px; border: 0; background: none; text-align: left; cursor: pointer; }
+.cuenta:hover, .cuenta[aria-expanded="true"] { background: var(--cacao-2); }
+.cuenta svg.cara { width: 36px; height: 36px; flex: none; }
+.cuenta b, .cuenta small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cuenta b { font-size: 15.5px; line-height: 1.25; } .cuenta small { font-size: 12.5px; }
+.cuenta > span { flex: 1; min-width: 0; }
+.flecha { width: 13px; height: 8px; flex: none; fill: var(--tinta-2); }
+[aria-expanded="true"] > .flecha { transform: scaleY(-1); }
+.menu { position: absolute; z-index: 8; background: var(--cacao-2); box-shadow: var(--marco), 0 14px 0 -4px rgba(0,0,0,.25); padding: 6px 0; }
+.menu button { display: block; width: 100%; padding: 9px 16px; border: 0; background: none; text-align: left; cursor: pointer; }
+.menu button:hover:not(:disabled) { background: var(--cacao-3); }
+.menu button:disabled { opacity: .55; cursor: default; }
+.menu button b, .menu button small { display: block; }
+.menu button[aria-checked="true"] { box-shadow: inset 4px 0 0 var(--ambar); }
+#menuCuenta { top: 72px; left: 12px; width: 248px; }
+.nav { display: flex; flex-direction: column; flex: 1; padding: 10px 0 12px; }
+.nav button { display: flex; align-items: center; gap: 14px; padding: 10px 16px; min-height: 56px; border: 0; background: none; text-align: left; cursor: pointer; font-size: 16px; position: relative; }
+.nav button:hover { background: var(--cacao-2); }
+.nav button[aria-current="page"] { font-weight: 700; background: var(--cacao); }
+.nav button[aria-current="page"]::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; background: #fff; }
+.nav .ico { width: 36px; height: 36px; flex: none; image-rendering: pixelated; }
+.nav small { display: block; font-size: 12.5px; font-weight: 400; line-height: 1.2; }
 
-/* panel (derecha) */
-.panel { padding: 22px 32px 20px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.panel[data-vista="principal"] #v-principal, .panel[data-vista="bienvenida"] #v-bienvenida, .panel[data-vista="ajustes"] #v-ajustes { display: flex; }
-#v-bienvenida { justify-content: center; max-width: 520px; }
-.cabecera { display: flex; align-items: center; gap: 22px; margin-bottom: 16px; }
-.pestana { border: 0; background: none; padding: 4px 0; cursor: pointer; font: 400 29px/1.1 var(--pixel); color: var(--tinta-2); box-shadow: 0 4px 0 transparent; }
+/* cabecera con pestanas */
+.zona { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+.seccion { display: none; flex-direction: column; flex: 1; min-height: 0; }
+.zona[data-sec="modpack"] #s-modpack, .zona[data-sec="servidor"] #s-servidor, .zona[data-sec="ajustes"] #s-ajustes { display: flex; }
+.cabecera { display: flex; align-items: flex-end; padding: 14px 26px 0; flex: none; }
+.cabecera h1 { font: 400 25px/1 var(--pixel); margin: 0 0 4px; }
+.pestanas { display: flex; gap: 30px; }
+.pestana { border: 0; background: none; padding: 5px 0 11px; cursor: pointer; font-size: 16px; color: var(--tinta-2); position: relative; }
 .pestana:hover { color: var(--tinta); }
-.pestana[aria-selected="true"] { color: var(--tinta); box-shadow: 0 4px 0 var(--ambar); }
-.cuenta { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.anuncio { margin: 0 4px 18px; padding: 12px 16px; background: var(--azul-hondo); color: #fff; font-weight: 600; white-space: pre-line; user-select: text; box-shadow: var(--marco), inset 4px 4px 0 rgba(255,255,255,.14); }
-.anuncio.mal { background: #7c3325; }
-.hoja[hidden] { display: none; }
-.hoja p.aviso { color: var(--tinta-2); margin-top: 8px; }
+.pestana[aria-selected="true"] { color: var(--tinta); font-weight: 700; }
+.pestana[aria-selected="true"]::after { content: ''; position: absolute; left: 0; right: 0; margin: auto; bottom: 0; width: 26px; height: 4px; background: var(--ambar); }
+.letrero { margin: 0 0 12px auto; display: flex; align-items: center; gap: 10px; border: 0; background: none; cursor: pointer; padding: 4px 0; font-weight: 600; }
+.letrero:hover { text-decoration: underline; text-underline-offset: 4px; }
+.letrero i { width: 12px; height: 12px; background: #8d766c; box-shadow: 0 0 0 3px #1e110f; }
+.letrero.on i { background: #8fe066; } .letrero.mal i { background: #ff8a78; }
+
+/* portada y boton */
+.hoja { flex: 1; min-height: 0; overflow: auto; background: #35211d; }
+.hoja::-webkit-scrollbar, .pagina::-webkit-scrollbar { width: 12px; }
+.hoja::-webkit-scrollbar-track, .pagina::-webkit-scrollbar-track { background: #1e110f; }
+.hoja::-webkit-scrollbar-thumb, .pagina::-webkit-scrollbar-thumb { background: var(--canela); border: 3px solid #1e110f; }
+.portada { height: max(300px, calc(100vh - 270px)); position: relative; background: #7f9aff url(portada.jpg) 58% 70% / cover; }
+.logo { position: absolute; left: 0; right: 0; top: 14px; display: flex; align-items: center; justify-content: center; gap: 2px; pointer-events: none; }
+.logo strong { font: 400 92px/.9 var(--pixel); color: #fff; letter-spacing: .01em; white-space: nowrap;
+  text-shadow: 4px 0 #2b1410, -4px 0 #2b1410, 0 -4px #2b1410, 4px 4px #2b1410, -4px 4px #2b1410, 0 8px #8f3f12, 4px 8px #8f3f12, -4px 8px #8f3f12, 0 12px #2b1410, 4px 12px #2b1410, -4px 12px #2b1410; }
+.taza { position: relative; width: 128px; height: 128px; flex: none; filter: drop-shadow(0 4px 0 rgba(43,20,16,.55)); }
+.taza img { position: absolute; inset: 0; width: 128px; height: 128px; }
+.taza .llena { clip-path: inset(var(--nivel, 0%) 0 0 0); transition: clip-path .6s steps(10); }
+.globo { position: absolute; right: 22px; bottom: 50px; max-width: min(330px, 34%); padding: 11px 38px 12px 15px; background: var(--azul-hondo); color: #fff; font-weight: 600; font-size: 14.5px; line-height: 1.4; white-space: pre-line; user-select: text; box-shadow: var(--marco), inset 3px 3px 0 rgba(255,255,255,.16); max-height: 45%; overflow: auto; }
+.globo.mal { background: #8a3323; padding-right: 15px; }
+.globo button { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; background: none; cursor: pointer; font: 400 24px/1 var(--pixel); }
+.globo button:hover { background: rgba(0,0,0,.25); }
+.mando { position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) 320px minmax(0, 1fr); gap: 20px; padding: 0 22px 0 14px; height: 92px; background: var(--cacao); box-shadow: 0 4px 0 rgba(0,0,0,.28); }
+.centro { text-align: center; margin-top: -30px; min-width: 0; }
+.jugar { width: 312px; height: 68px; font-size: 40px; padding: 0 10px; }
+.jugar.largo { font-size: 32px; }
+.centro p { margin: 5px 0 0; font-size: 14px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vers { position: relative; align-self: center; justify-self: start; max-width: 100%; }
+.vers > button { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 10px; border: 0; background: none; cursor: pointer; text-align: left; }
+.vers > button:hover, .vers > button[aria-expanded="true"] { background: var(--cacao-2); }
+.vers img { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
+.vers > button b, .vers > button small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .vers span { min-width: 0; }
+#menuVersion { bottom: calc(100% + 10px); left: 0; width: 320px; }
+.quien { align-self: center; justify-self: end; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* novedades en tarjetas */
+.tarjetas { max-width: 860px; margin: 0 auto; padding: 30px 26px 34px; display: grid; gap: 22px; }
+.tarjeta { display: grid; grid-template-columns: 42% minmax(0, 1fr); min-height: 184px; background: #1e110f; }
+.tarjeta .foto { background: url(tarjetas.jpg) 50% var(--y, 0%) / auto 400%; }
+.tarjeta > div:last-child { padding: 20px 24px; min-width: 0; }
+.tarjeta h2 { font-size: 33px; margin: 0 0 2px; } .tarjeta time { font-size: 13.5px; color: var(--tinta-2); }
+.tarjeta p { margin: 10px 0 0; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* mods, capturas, notas y paginas */
+.interior { max-width: 900px; padding: 24px 26px 30px; }
+.buscar { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; }
+.buscar input { max-width: 340px; background-color: #1e110f; }
+.mods { list-style: none; margin: 0; padding: 0; columns: 2 300px; column-gap: 34px; }
+.mods li { display: flex; gap: 12px; justify-content: space-between; padding: 7px 0; border-bottom: 2px solid rgba(255,255,255,.07); break-inside: avoid; user-select: text; }
+.mods li span { color: var(--tinta-2); font-size: 13.5px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.fotos button { border: 0; padding: 0; background: #1e110f; cursor: pointer; text-align: left; }
+.fotos button:hover { outline: 4px solid var(--ambar); }
+.fotos i { display: block; aspect-ratio: 16/9; background: #1e110f center/cover; } .fotos small { display: block; padding: 7px 10px 8px; }
+.vacio { max-width: 54ch; color: var(--tinta-2); }
+.pagina { flex: 1; min-height: 0; overflow: auto; padding: 20px 26px 26px; background: #35211d; margin-top: 8px; }
+.bloque { margin-bottom: 26px; }
 .jugadores { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
-.jugadores li { background: var(--cacao-3); padding: 2px 10px; font-weight: 600; font-size: 14px; user-select: text; }
-.bloque { margin-bottom: 24px; }
+.jugadores li { display: flex; align-items: center; gap: 8px; background: var(--cacao-3); padding: 5px 12px 5px 6px; font-weight: 600; user-select: text; }
+.jugadores svg { width: 24px; height: 24px; }
 .normas { white-space: pre-line; max-width: 66ch; user-select: text; }
 .ip { user-select: text; font-weight: 700; }
-
-/* muelle: estado y boton, siempre abajo */
-.muelle { padding-top: 14px; margin-top: 6px; box-shadow: 0 -4px 0 var(--cacao-3); }
-.muelle .linea { font-weight: 700; font-size: 17px; margin: 0; }
-.muelle .det { color: var(--tinta-2); margin: 2px 0 0; min-height: 22px; overflow-wrap: anywhere; max-height: 88px; overflow-y: auto; }
-.muelle .det.mal { color: var(--error); font-weight: 400; user-select: text; }
-.acciones { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; }
-.jugar { width: calc(100% - 8px); height: 70px; margin-top: 14px; font-size: 40px; }
-.error-campo { color: var(--error); min-height: 22px; margin: 0 4px 8px; font-weight: 600; }
-#formAjustes { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.fijas { display: flex; gap: 12px; align-items: center; padding-top: 14px; }
-.fijas .principal { height: 52px; font-size: 30px; }
+#formAjustes { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 8px; background: #35211d; }
+#formAjustes .desplaza { margin: 0; padding: 20px 26px 10px; }
+#formAjustes .desplaza > * { max-width: 760px; }
+.fijas { display: flex; gap: 18px; align-items: center; padding: 14px 26px; background: var(--cacao); }
+.fijas .principal { height: 50px; font-size: 29px; }
 .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.error-campo { color: var(--error); min-height: 22px; margin: 0 4px 8px; font-weight: 600; }
+
+/* avance y errores, siempre abajo */
+.franja { flex: none; display: flex; align-items: center; gap: 20px; padding: 12px 22px; background: #1e110f; z-index: 4; }
+.franja > div:first-child { flex: 1; min-width: 0; }
+.franja p { margin: 0; } .franja .linea { font-weight: 700; }
+.franja .det { color: var(--tinta-2); font-size: 14px; max-height: 64px; overflow: auto; overflow-wrap: anywhere; }
+.franja .det.mal { color: var(--error); font-weight: 400; user-select: text; }
+.franja .barra { height: 16px; margin: 9px 4px 6px; }
+.acciones { display: flex; gap: 8px; flex: none; }
+
+/* primera vez */
+.bienvenida { position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center; background: #7f9aff url(portada.jpg) 58% 70% / cover; }
+.bienvenida.si { display: flex; }
+.bienvenida > div { width: 500px; max-width: calc(100vw - 40px); background: var(--cacao); padding: 28px 32px 24px; box-shadow: var(--marco), 0 16px 0 -4px rgba(43,20,16,.45); }
+
+@media (max-width: 940px) {
+  .ventana { grid-template-columns: 72px minmax(0, 1fr); }
+  .cuenta > span, .cuenta > .flecha, .nav button > span:not(.espacio) { display: none; }
+  .mando { grid-template-columns: minmax(0, 1fr) 280px minmax(0, .4fr); } .jugar { width: 272px; } .logo strong { font-size: 68px; }
+}
 </style>
 </head>
 <body>
 <div class="ventana">
-  <section class="escenario">
-    <button class="letrero" id="letrero" type="button" hidden><b id="letreroNum"></b><span><i></i><span id="letreroTxt"></span></span></button>
-    <div class="taza" id="taza" role="img" aria-label="Taza de sidra que se llena mientras avanza la descarga">
-      <img src="mug-vacia.png" alt="">
-      <img class="llena" id="llena" src="mug.png" alt="">
-      <span class="burbuja" style="--x:131px;--d:0s"></span>
-      <span class="burbuja" style="--x:165px;--d:.9s"></span>
-      <span class="burbuja" style="--x:195px;--d:1.7s"></span>
-      <span class="burbuja" style="--x:148px;--d:2.1s"></span>
-      <span class="burbuja" style="--x:214px;--d:.4s"></span>
+  <aside class="lateral">
+    <button class="cuenta" id="cuenta" type="button" aria-haspopup="menu" aria-expanded="false" title="Cambiar de cuenta">
+      <svg class="cara" id="cara" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"></svg>
+      <span><b id="cuentaNombre"></b><small id="cuentaTipo"></small></span>
+      <svg class="flecha" viewBox="0 0 15 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h3v3H0zM12 0h3v3h-3zM3 3h3v3H3zM9 3h3v3H9zM6 6h3v3H6z"/></svg>
+    </button>
+    <div class="menu" id="menuCuenta" role="menu" hidden>
+      <button type="button" role="menuitemradio" id="usarOffline"><b id="offNombre"></b><small>Sin premium</small></button>
+      <button type="button" role="menuitemradio" id="usarPremium"><b>Cuenta premium</b><small>Microsoft</small></button>
+      <button type="button" role="menuitem" id="cambiarNombre">Cambiar nombre</button>
     </div>
-    <div class="mesa">
-      <h1>Spiced Cider</h1>
-      <p class="vers" id="vers"></p>
-      <p class="nota" id="notaVers"></p>
-    </div>
-  </section>
+    <nav class="nav">
+      <button type="button" data-sec="modpack" aria-current="page"><img class="ico" src="favicon.png" alt=""><span><small>Modpack</small>Spiced Cider</span></button>
+      <button type="button" data-sec="servidor" id="navServidor"><svg class="ico" data-ico="servidor"></svg><span>Servidor</span></button>
+      <span class="espacio"></span>
+      <button type="button" id="navWeb"><svg class="ico" data-ico="web"></svg><span>Página web</span></button>
+      <button type="button" id="navDiscord"><svg class="ico" data-ico="chat"></svg><span>Discord</span></button>
+      <button type="button" data-sec="ajustes"><svg class="ico" data-ico="ajustes"></svg><span>Ajustes</span></button>
+    </nav>
+  </aside>
 
-  <section class="panel" id="panel" data-vista="principal">
-
-    <div class="vista" id="v-bienvenida">
-      <h2>¿Cómo te llamas en el juego?</h2>
-      <p class="sub">Es el nombre que verán los demás. Usa siempre el mismo: con él se guardan tus cosas en el servidor.</p>
-      <form id="formNombre" autocomplete="off">
-        <label class="campo">
-          <span>Nombre de jugador</span>
-          <input type="text" id="nombreBienvenida" maxlength="16" spellcheck="false" placeholder="Por ejemplo: Steve_01">
-          <small>De 3 a 16 letras, números o guion bajo (_), sin espacios.</small>
-        </label>
-        <div class="error-campo" id="errBienvenida" role="alert"></div>
-        <button class="principal" type="submit">Continuar</button>
-      </form>
-      <p style="margin-top:22px"><button class="btn suave" id="tengoPremium" type="button">Tengo una cuenta de Minecraft premium</button></p>
-    </div>
-
-    <div class="vista" id="v-principal">
-      <div class="cabecera">
-        <div role="tablist" style="display:flex;gap:22px">
-          <button class="pestana" type="button" role="tab" data-hoja="novedades" aria-selected="true">Novedades</button>
-          <button class="pestana" type="button" role="tab" data-hoja="servidor" aria-selected="false" id="pestServidor">Servidor</button>
+  <main class="zona" id="zona" data-sec="modpack">
+    <section class="seccion" id="s-modpack">
+      <header class="cabecera">
+        <div>
+          <h1>Spiced Cider</h1>
+          <div class="pestanas" role="tablist">
+            <button class="pestana" type="button" role="tab" data-hoja="jugar" aria-selected="true">Jugar</button>
+            <button class="pestana" type="button" role="tab" data-hoja="mods" aria-selected="false">Mods</button>
+            <button class="pestana" type="button" role="tab" data-hoja="capturas" aria-selected="false">Capturas</button>
+            <button class="pestana" type="button" role="tab" data-hoja="notas" aria-selected="false">Notas de versión</button>
+          </div>
         </div>
-        <span class="espacio"></span>
-        <button class="btn cuenta" id="abrirAjustes" type="button" title="Cuenta y ajustes"></button>
-      </div>
-      <div class="anuncio" id="anuncio" role="status" hidden></div>
+        <button class="letrero" id="letrero" type="button" hidden><span id="letreroTxt"></span><i></i></button>
+      </header>
 
-      <div class="desplaza hoja" id="h-novedades"></div>
-      <div class="desplaza hoja" id="h-servidor" hidden>
+      <div class="hoja" id="h-jugar">
+        <div class="portada">
+          <div class="logo">
+            <div class="taza" role="img" aria-label="Taza de sidra que se llena mientras avanza la descarga">
+              <img src="mug-vacia.png" alt=""><img class="llena" id="llena" src="mug.png" alt="">
+            </div>
+            <strong>Spiced Cider</strong>
+          </div>
+          <div class="globo" id="anuncio" role="status" hidden><span id="anuncioTxt"></span><button type="button" id="cerrarAnuncio" aria-label="Cerrar el anuncio">x</button></div>
+        </div>
+        <div class="mando">
+          <div class="vers">
+            <button type="button" id="version" aria-haspopup="menu" aria-expanded="false">
+              <img src="favicon.png" alt="">
+              <span><b id="verTitulo"></b><small id="verDetalle"></small></span>
+              <svg class="flecha" viewBox="0 0 15 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h3v3H0zM12 0h3v3h-3zM3 3h3v3H3zM9 3h3v3H9zM6 6h3v3H6z"/></svg>
+            </button>
+            <div class="menu" id="menuVersion" role="menu" hidden>
+              <button type="button" role="menuitemradio" id="verUltima"><b>Última versión</b><small id="verUltimaTxt"></small></button>
+              <button type="button" role="menuitemradio" id="verActual"><b>La que ya tengo</b><small id="verActualTxt"></small></button>
+            </div>
+          </div>
+          <div class="centro">
+            <button class="principal jugar" id="jugar" type="button">Jugar</button>
+            <p id="lineaEstado"></p>
+          </div>
+          <div class="quien" id="quien"></div>
+        </div>
+        <div class="tarjetas" id="tarjetas"></div>
+      </div>
+
+      <div class="hoja" id="h-mods" hidden><div class="interior">
+        <div class="buscar"><input type="text" id="buscarMod" placeholder="Buscar un mod" aria-label="Buscar un mod" spellcheck="false"><span class="peque" id="modsTotal"></span></div>
+        <ul class="mods" id="mods"></ul><p class="vacio" id="modsVacio" hidden></p>
+      </div></div>
+      <div class="hoja" id="h-capturas" hidden><div class="interior" style="max-width:none">
+        <div class="buscar"><button class="btn" type="button" id="abrirCapturas2">Abrir la carpeta</button><span class="peque" id="fotosTotal"></span></div>
+        <div class="fotos" id="fotos"></div><p class="vacio" id="fotosVacio" hidden>Aquí verás tus capturas. En el juego se hacen con F2.</p>
+      </div></div>
+      <div class="hoja" id="h-notas" hidden><div class="interior" id="notas"></div></div>
+    </section>
+
+    <section class="seccion" id="s-servidor">
+      <header class="cabecera"><h1>Servidor</h1></header>
+      <div class="pagina">
         <div class="bloque" id="bloqueEstado">
           <h3 id="srvTitulo"></h3>
           <p id="srvDetalle"></p>
           <ul class="jugadores" id="srvNombres"></ul>
-        </div>
-        <div class="bloque" id="bloqueEnlaces">
-          <h3>Comunidad</h3>
-          <div class="fila">
-            <button class="btn" type="button" id="irDiscord">Entrar al Discord</button>
-            <button class="btn" type="button" id="irWeb">Abrir la página web</button>
-          </div>
         </div>
         <div class="bloque" id="bloqueNormas">
           <h3>Normas</h3>
           <p class="normas" id="normas"></p>
         </div>
       </div>
+    </section>
 
-      <div class="muelle">
-        <div aria-live="polite">
-          <p class="linea" id="lineaEstado"></p>
-          <div class="barra" id="barra" hidden><i id="relleno"></i></div>
-          <p class="det" id="detalle"></p>
-        </div>
-        <div class="acciones" id="acciones" hidden>
-          <button class="btn" id="cancelar" type="button">Cancelar</button>
-          <button class="btn" id="reparar2" type="button">Reparar instalación</button>
-          <button class="btn" id="informe2" type="button">Crear informe para el administrador</button>
-        </div>
-        <button class="principal jugar" id="jugar" type="button">Jugar</button>
-      </div>
-    </div>
-
-    <div class="vista" id="v-ajustes">
-      <h2>Ajustes</h2>
+    <section class="seccion" id="s-ajustes">
+      <header class="cabecera"><h1>Ajustes</h1></header>
       <form id="formAjustes" autocomplete="off">
       <div class="desplaza">
         <div class="campo">
@@ -195,11 +277,41 @@
       </div>
       <div class="fijas">
         <button class="principal" type="submit">Guardar</button>
-        <button class="btn" type="button" id="cerrarAjustes">Volver</button>
+        <span class="ok" id="guardado" role="status"></span>
       </div>
       </form>
+    </section>
+
+    <div class="franja" id="franja" hidden>
+      <div aria-live="polite">
+        <p class="linea" id="lineaFranja"></p>
+        <div class="barra" id="barra" hidden><i id="relleno"></i></div>
+        <p class="det" id="detalle"></p>
+      </div>
+      <div class="acciones">
+        <button class="btn" id="cancelar" type="button">Cancelar</button>
+        <button class="btn" id="reparar2" type="button">Reparar</button>
+        <button class="btn" id="informe2" type="button">Crear informe</button>
+      </div>
     </div>
-  </section>
+  </main>
+</div>
+
+<div class="bienvenida" id="bienvenida">
+  <div>
+    <h2>¿Cómo te llamas en el juego?</h2>
+    <p class="sub">Es el nombre que verán los demás. Usa siempre el mismo: con él se guardan tus cosas en el servidor.</p>
+    <form id="formNombre" autocomplete="off">
+      <label class="campo" style="margin-bottom:6px">
+        <span>Nombre de jugador</span>
+        <input type="text" id="nombreBienvenida" maxlength="16" spellcheck="false" placeholder="Por ejemplo: Steve_01">
+        <small>De 3 a 16 letras, números o guion bajo (_), sin espacios.</small>
+      </label>
+      <div class="error-campo" id="errBienvenida" role="alert"></div>
+      <button class="principal" type="submit">Continuar</button>
+    </form>
+    <p style="margin:18px 0 0"><button class="btn suave" id="tengoPremium" type="button">Tengo una cuenta de Minecraft premium</button></p>
+  </div>
 </div>
 
 <div class="perdido" id="perdido" role="alert">
@@ -212,8 +324,9 @@
 <script>
 'use strict';
 const TOKEN = '__TOKEN__';
-const $ = (s) => document.querySelector(s);
-let E = null, ajustes = false, hoja = 'novedades', fallos = 0, temporizador = null, tipoElegido = 'offline', novVista = null;
+const $ = (s) => document.querySelector(s), $$ = (s) => document.querySelectorAll(s);
+let E = null, hoja = 'jugar', fallos = 0, temporizador = null, tipoElegido = 'offline', novVista = null;
+let sinActualizar = false, anuncioCerrado = null, modsDatos = null;
 
 async function api(ruta, cuerpo) {
   const r = await fetch('/api/' + ruta, {
@@ -226,118 +339,191 @@ async function api(ruta, cuerpo) {
   return j;
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-
+function poner(id, t) { const e = $(id); if (e.textContent !== t) e.textContent = t; }
 function fecha(f) { const d = new Date(f.replace(' ', 'T')); return isNaN(d) ? f : d.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }); }
+
+// ---- dibujos de pixeles
+const COLOR = { c: '#8f563b', a: '#6b8dff', A: '#4863d9', s: '#26358a', o: '#df7126', O: '#f5a24a', b: '#eef2ff', g: '#8fe066', t: '#cbb8ae' };
+const ICONOS = {
+  servidor: ['............', '.ssssssssss.', '.saaaaaaaas.', '.sagaAAAAas.', '.saaaaaaaas.', '.ssssssssss.', '.saaaaaaaas.', '.sagaAAAAas.', '.saaaaaaaas.', '.ssssssssss.', '...cc..cc...', '............'],
+  chat: ['............', '.AAAAAAAAAA.', 'AaaaaaaaaaaA', 'AaaaaaaaaaaA', 'AabbaabbaabA', 'AabbaabbaabA', 'AaaaaaaaaaaA', 'AaaaaaaaaaaA', '.AAAAAaaAAA.', '.....AaA....', '.....AA.....', '............'],
+  web: ['............', 'cccccccccccc', 'cOooooooooOc', 'cccccccccccc', 'cbbbbbbbbbbc', 'cbttttbbAAbc', 'cbbbbbbbAAbc', 'cbttttbbbbbc', 'cbbbbbbbbbbc', 'cbttttttttbc', 'cccccccccccc', '............'],
+  ajustes: ['.cc..cc..cc.', '.cc..cc..cc.', '.cc.bbbb.cc.', '.cc.tttt.cc.', '.cc..cc..cc.', '.cc..cc.bbbb', 'bbbb.cc.tttt', 'tttt.cc..cc.', '.cc..cc..cc.', '.cc..cc..cc.', '.cc..cc..cc.', '............']
+};
+$$('[data-ico]').forEach((s) => {
+  s.setAttribute('viewBox', '0 0 12 12'); s.setAttribute('shape-rendering', 'crispEdges'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = ICONOS[s.dataset.ico].map((f, y) => [...f].map((c, x) => c === '.' ? '' : '<path fill="' + COLOR[c] + '" d="M' + x + ' ' + y + 'h1v1h-1z"/>').join('')).join('');
+});
+// una cara distinta para cada nombre
+function cara(nombre) {
+  let h = 2166136261; for (const c of nombre || '?') h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const de = (l, n) => l[(h >>> n) % l.length];
+  const piel = de(['#f0c39c', '#c98f62', '#8a5a3c', '#e3a97c'], 0), pelo = de(['#4b2b1f', '#c25a1c', '#e3a52e', '#26358a', '#b5382a', '#d9d4e6'], 5), ojo = de(['#26358a', '#3f6b2c', '#4b2b1f'], 11);
+  const r = (x, y, w, a, c) => '<path fill="' + c + '" d="M' + x + ' ' + y + 'h' + w + 'v' + a + 'h-' + w + 'z"/>';
+  return r(0, 0, 8, 8, piel) + r(0, 0, 8, 2, pelo) + r(0, 2, 1, (h >>> 14) % 3 + 1, pelo) + r(7, 2, 1, (h >>> 16) % 3 + 1, pelo) + ((h >>> 18) % 2 ? r(3, 2, 3, 1, pelo) : '')
+    + r(1, 4, 1, 1, '#fff') + r(2, 4, 1, 1, ojo) + r(5, 4, 1, 1, ojo) + r(6, 4, 1, 1, '#fff') + r(3, 6, 2, 1, (h >>> 20) % 3 ? '#8f4a3a' : pelo);
+}
+
+// ---- estado
 function programar() { clearTimeout(temporizador); temporizador = setTimeout(refrescar, E && E.fase === 'preparando' ? 450 : 1500); }
 async function refrescar() {
   try { E = await api('estado'); fallos = 0; $('#perdido').classList.remove('si'); render(); }
   catch (e) { if (++fallos >= 4) $('#perdido').classList.add('si'); }
   programar();
 }
-
-const hayNueva = () => E.instalado && E.versionRemota && E.versionLocal !== E.versionRemota;
+const hayNueva = () => !!(E.instalado && E.versionRemota && E.versionLocal !== E.versionRemota);
 
 function render() {
-  const vista = ajustes ? 'ajustes' : (E.primeraVez ? 'bienvenida' : 'principal');
-  const antes = $('#panel').dataset.vista;
-  $('#panel').dataset.vista = vista;
-  const trabajando = E.fase === 'preparando';
-  $('#taza').classList.toggle('trabajando', trabajando);
-  let nivel = 0;
-  if (trabajando) nivel = E.pct >= 0 ? 97 - E.pct * 0.97 : 97;
-  else if (E.fase === 'error' || !E.instalado) nivel = 97;
-  $('#llena').style.setProperty('--nivel', nivel + '%');
+  const bien = $('#bienvenida'), antes = bien.classList.contains('si');
+  bien.classList.toggle('si', E.primeraVez);
+  if (E.primeraVez && !antes) $('#nombreBienvenida').focus();
+  if (!hayNueva()) sinActualizar = false;
+  renderCuenta(); renderServidor(); renderJugar(); renderNovedades();
+}
 
-  const v = E.versionLocal || E.versionRemota;
-  $('#vers').textContent = v ? 'Versión ' + v : '';
-  const nota = $('#notaVers'); nota.className = 'nota';
-  if (trabajando) nota.textContent = 'Preparando todo.';
-  else if (!E.instalado) nota.textContent = 'Todavía no está instalado.';
-  else if (hayNueva()) { nota.textContent = 'Ya salió la ' + E.versionRemota + '.'; nota.classList.add('nueva'); }
-  else if (E.servidorOk === false) nota.textContent = 'Sin conexión.';
-  else nota.textContent = 'Estás al día.';
-
-  renderServidor();
-  if (vista === 'principal') renderPrincipal();
-  if (vista === 'bienvenida' && antes !== 'bienvenida') $('#nombreBienvenida').focus();
+function renderCuenta() {
+  const prem = E.tipo === 'premium', quien = prem ? 'Cuenta premium' : E.nombre || 'Sin nombre';
+  if ($('#cuentaNombre').textContent !== quien) $('#cara').innerHTML = cara(quien);
+  poner('#cuentaNombre', quien); poner('#cuentaTipo', prem ? 'Microsoft' : 'Sin premium');
+  poner('#quien', prem ? 'Premium' : E.nombre);
+  poner('#offNombre', E.nombre || 'Jugar con un nombre');
+  $('#usarOffline').setAttribute('aria-checked', !prem); $('#usarPremium').setAttribute('aria-checked', prem);
 }
 
 function renderServidor() {
   const c = E.comunidad, s = c.estado, l = $('#letrero');
   l.hidden = !c.servidor && !c.mantenimiento;
   l.className = 'letrero' + (c.mantenimiento ? ' mal' : s ? (s.activo ? ' on' : ' mal') : '');
-  if (c.mantenimiento) { $('#letreroNum').textContent = 'Mantenimiento'; $('#letreroTxt').textContent = 'Volvemos pronto'; }
-  else if (!s) { $('#letreroNum').textContent = 'Servidor'; $('#letreroTxt').textContent = 'Comprobando…'; }
-  else if (s.activo) { $('#letreroNum').textContent = s.jugadores + ' de ' + s.maximo; $('#letreroTxt').textContent = 'jugando ahora'; }
-  else { $('#letreroNum').textContent = 'Cerrado'; $('#letreroTxt').textContent = 'El servidor no responde'; }
-
-  const enlaces = c.discord || c.web;
-  $('#pestServidor').hidden = !(c.servidor || c.normas || enlaces);
-  if ($('#pestServidor').hidden && hoja === 'servidor') elegirHoja('novedades');
-  $('#bloqueEstado').hidden = !c.servidor; $('#bloqueEnlaces').hidden = !enlaces; $('#bloqueNormas').hidden = !c.normas;
-  $('#irDiscord').hidden = !c.discord; $('#irWeb').hidden = !c.web;
-  $('#normas').textContent = c.normas;
-  $('#srvTitulo').textContent = !s ? 'Comprobando el servidor…' : s.activo ? (s.jugadores === 0 ? 'Abierto, sin nadie dentro' : s.jugadores === 1 ? '1 persona jugando' : s.jugadores + ' personas jugando') : 'El servidor no responde';
+  poner('#letreroTxt', c.mantenimiento ? 'En mantenimiento' : !s ? 'Comprobando el servidor' : s.activo ? s.jugadores + ' de ' + s.maximo + ' jugando ahora' : 'Servidor cerrado');
+  $('#navServidor').hidden = !(c.servidor || c.normas); $('#navDiscord').hidden = !c.discord; $('#navWeb').hidden = !c.web;
+  if ($('#navServidor').hidden && $('#zona').dataset.sec === 'servidor') irA('modpack');
+  $('#bloqueEstado').hidden = !c.servidor; $('#bloqueNormas').hidden = !c.normas;
+  poner('#normas', c.normas);
+  poner('#srvTitulo', !s ? 'Comprobando el servidor…' : s.activo ? (s.jugadores === 0 ? 'Abierto, sin nadie dentro' : s.jugadores === 1 ? '1 persona jugando' : s.jugadores + ' personas jugando') : 'El servidor no responde');
+  const firma = JSON.stringify([c.servidor, s && s.nombres]), caja = $('#bloqueEstado');
+  if (caja.dataset.firma === firma) return;                 // asi se puede seleccionar y copiar la direccion
+  caja.dataset.firma = firma;
   $('#srvDetalle').innerHTML = 'Dirección: <span class="ip">' + esc(c.servidor) + '</span>';
-  $('#srvNombres').innerHTML = s && s.nombres ? s.nombres.map((n) => '<li>' + esc(n) + '</li>').join('') : '';
+  $('#srvNombres').innerHTML = s && s.nombres ? s.nombres.map((n) => '<li><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">' + cara(n) + '</svg>' + esc(n) + '</li>').join('') : '';
 }
 
-function renderPrincipal() {
-  const c = E.comunidad, prem = E.tipo === 'premium';
-  $('#abrirAjustes').textContent = (prem ? 'Cuenta premium' : E.nombre) + ' ⚙';
-  const an = $('#anuncio');
-  an.hidden = !c.aviso && !c.mantenimiento; an.className = 'anuncio' + (c.mantenimiento ? ' mal' : '');
-  an.textContent = c.aviso || 'El servidor está en mantenimiento. Vuelve a intentarlo más tarde.';
+function renderJugar() {
+  const c = E.comunidad, prep = E.fase === 'preparando', err = E.fase === 'error', jug = E.fase === 'jugando';
+  let nivel = 0;
+  if (prep) nivel = E.pct >= 0 ? 97 - E.pct * 0.97 : 97; else if (!E.instalado) nivel = 97;
+  $('#llena').style.setProperty('--nivel', nivel + '%');
 
-  const b = $('#jugar'), linea = $('#lineaEstado'), det = $('#detalle'), barra = $('#barra');
-  const prep = E.fase === 'preparando', err = E.fase === 'error', jug = E.fase === 'jugando';
+  const aviso = c.mantenimiento ? (c.aviso || 'El servidor está en mantenimiento. Vuelve a intentarlo más tarde.') : c.aviso;
+  $('#anuncio').hidden = !aviso || (!c.mantenimiento && anuncioCerrado === aviso);
+  $('#anuncio').className = 'globo' + (c.mantenimiento ? ' mal' : ''); $('#cerrarAnuncio').hidden = c.mantenimiento;
+  poner('#anuncioTxt', aviso || '');
+
+  const v = sinActualizar ? E.versionLocal : E.versionRemota || E.versionLocal;
+  poner('#verTitulo', sinActualizar ? 'La que ya tengo' : 'Última versión');
+  poner('#verDetalle', v ? v + (E.minecraft ? ', Minecraft ' + E.minecraft : '') : 'Sin conexión');
+  poner('#verUltimaTxt', E.versionRemota || 'Sin conexión');
+  poner('#verActualTxt', !E.instalado ? 'Todavía no hay ninguna instalada' : hayNueva() ? E.versionLocal + '. Puede que el servidor no te deje entrar.' : 'Ya es la última');
+  $('#verActual').disabled = !hayNueva();
+  $('#verUltima').setAttribute('aria-checked', !sinActualizar); $('#verActual').setAttribute('aria-checked', sinActualizar);
+
+  const b = $('#jugar');
   b.disabled = prep || jug || c.mantenimiento;
-  b.textContent = prep ? 'Preparando…' : jug ? 'Jugando' : c.mantenimiento ? 'En mantenimiento' : err ? 'Reintentar' : !E.instalado ? 'Instalar y jugar' : hayNueva() ? 'Actualizar y jugar' : 'Jugar';
-  barra.hidden = !prep;
-  det.className = 'det' + (err ? ' mal' : '');
-  $('#acciones').hidden = !(prep || err);
-  $('#cancelar').hidden = !prep; $('#reparar2').hidden = !err; $('#informe2').hidden = !err;
-  let t, d;
-  if (prep) {
-    t = E.texto || 'Preparando'; d = E.detalle;
-    const indet = !(E.pct >= 0);
-    barra.classList.toggle('indet', indet);
-    $('#relleno').style.width = indet ? '' : Math.max(2, E.pct) + '%';
-  } else if (jug) { t = 'Minecraft está abierto'; d = 'Puedes cerrar esta ventana: el juego sigue abierto.'; }
-  else if (err) { t = E.texto || 'Algo salió mal'; d = E.error; }
-  else if (E.servidorOk === false && !E.instalado) { t = 'No hay conexión.'; d = 'Revisa tu internet o avisa a quien administra el servidor.'; }
-  else if (E.servidorOk === false) { t = 'Sin conexión para actualizar.'; d = 'Se abrirá la versión que ya tienes.'; }
-  else if (!E.instalado) { t = 'Listo para instalar.'; d = 'La primera vez se descarga todo y tarda varios minutos.'; }
-  else if (hayNueva()) { t = 'Hay una actualización.'; d = 'Se descarga sola antes de abrir el juego.'; }
-  else { t = 'Todo listo.'; d = E.entrar && c.servidor ? 'Entrarás directo al servidor.' : ''; }
-  if (linea.textContent !== t) linea.textContent = t;
-  if (det.textContent !== (d || '')) det.textContent = d || '';
+  poner('#jugar', prep ? 'Preparando…' : jug ? 'Jugando' : c.mantenimiento ? 'En mantenimiento' : err ? 'Reintentar' : !E.instalado ? 'Instalar y jugar' : hayNueva() && !sinActualizar ? 'Actualizar y jugar' : 'Jugar');
+  b.classList.toggle('largo', b.textContent.length > 12);
+  poner('#lineaEstado', prep ? 'Puedes ver el avance aquí abajo' : jug ? 'Puedes cerrar esta ventana' : err ? 'No se pudo abrir el juego'
+    : E.servidorOk === false ? (E.instalado ? 'Sin conexión: se abre la que tienes' : 'Sin conexión. Revisa tu internet')
+    : !E.instalado ? 'La primera vez tarda varios minutos' : hayNueva() ? (sinActualizar ? 'Sin actualizar a la ' + E.versionRemota : 'Se actualiza sola a la ' + E.versionRemota)
+    : E.entrar && c.servidor ? 'Entrarás directo al servidor' : 'Todo al día');
 
-  const firma = JSON.stringify([E.novedades, E.servidorOk === false]);
-  if (firma !== novVista) {
-    novVista = firma;
-    $('#h-novedades').innerHTML = E.novedades && E.novedades.length
-      ? E.novedades.map((n) => '<div class="nov"><b>' + esc(n.version) + '</b><time>' + esc(fecha(n.fecha)) + '</time>' + (n.mensaje ? '<p>' + esc(n.mensaje) + '</p>' : '') + '</div>').join('')
-      : '<p class="aviso">' + (E.servidorOk === false ? 'No se pudieron cargar las novedades.' : 'Aún no hay novedades.') + '</p>';
-  }
+  $('#franja').hidden = !(prep || err);
+  const barra = $('#barra'), indet = !(E.pct >= 0); barra.hidden = !prep;
+  barra.classList.toggle('indet', indet); $('#relleno').style.width = indet ? '' : Math.max(2, E.pct) + '%';
+  $('#detalle').className = 'det' + (err ? ' mal' : '');
+  poner('#lineaFranja', E.texto || (err ? 'Algo salió mal' : 'Preparando')); poner('#detalle', (err ? E.error : E.detalle) || '');
+  $('#cancelar').hidden = !prep; $('#reparar2').hidden = !err; $('#informe2').hidden = !err;
 }
 
+function renderNovedades() {
+  const n = E.novedades || [], sin = E.servidorOk === false, firma = JSON.stringify([n, sin]);
+  if (firma === novVista) return;
+  novVista = firma;
+  const tarjeta = (i, t, f, m) => '<article class="tarjeta"><div class="foto" style="--y:' + (i % 4) * 100 / 3 + '%"></div><div><h2>' + esc(t) + '</h2>' + (f ? '<time>' + esc(fecha(f)) + '</time>' : '') + '<p>' + esc(m) + '</p></div></article>';
+  const vacio = sin ? 'No se pudieron cargar las novedades. Se vuelve a intentar solo.' : 'Cuando salga una versión nueva, aquí verás qué cambió.';
+  $('#tarjetas').innerHTML = n.length ? n.slice(0, 6).map((x, i) => tarjeta(i, 'Versión ' + x.version, x.fecha, x.mensaje || 'Mejoras y arreglos.')).join('') : tarjeta(0, sin ? 'Sin conexión' : 'Aún no hay novedades', '', vacio);
+  $('#notas').innerHTML = n.length
+    ? n.map((x) => '<div class="nov"><b>' + esc(x.version) + '</b><time>' + esc(fecha(x.fecha)) + '</time>' + (x.mensaje ? '<p>' + esc(x.mensaje) + '</p>' : '') + '</div>').join('')
+    : '<p class="vacio">' + vacio + '</p>';
+}
+
+// ---- navegacion
+function irA(sec) {
+  $('#zona').dataset.sec = sec;
+  $$('.nav [data-sec]').forEach((b) => { if (b.dataset.sec === sec) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if (sec === 'ajustes') llenarAjustes();
+}
 function elegirHoja(h) {
   hoja = h;
-  document.querySelectorAll('.pestana').forEach((p) => p.setAttribute('aria-selected', p.dataset.hoja === h));
-  $('#h-novedades').hidden = h !== 'novedades'; $('#h-servidor').hidden = h !== 'servidor';
+  $$('.pestana').forEach((p) => p.setAttribute('aria-selected', p.dataset.hoja === h));
+  $$('.hoja').forEach((x) => { x.hidden = x.id !== 'h-' + h; });
+  if (h === 'mods') cargarMods();
+  if (h === 'capturas') cargarCapturas();
 }
-document.querySelectorAll('.pestana').forEach((p) => p.addEventListener('click', () => elegirHoja(p.dataset.hoja)));
-$('#letrero').addEventListener('click', () => { if (!E.primeraVez && !$('#pestServidor').hidden) { ajustes = false; elegirHoja('servidor'); render(); } });
+$$('.nav [data-sec]').forEach((b) => b.addEventListener('click', () => irA(b.dataset.sec)));
+$$('.pestana').forEach((p) => p.addEventListener('click', () => elegirHoja(p.dataset.hoja)));
+$('#letrero').addEventListener('click', () => { if (!$('#navServidor').hidden) irA('servidor'); });
+$('#cerrarAnuncio').addEventListener('click', () => { anuncioCerrado = E.comunidad.aviso; render(); });
 
+// menus: se cierran al elegir, al pulsar fuera o con Escape
+const MENUS = [['#cuenta', '#menuCuenta'], ['#version', '#menuVersion']];
+function abrirMenu(cual) { MENUS.forEach(([b, m]) => { const si = b === cual && $(m).hidden; $(m).hidden = !si; $(b).setAttribute('aria-expanded', si); }); }
+document.addEventListener('click', (ev) => { const m = MENUS.find(([b]) => ev.target.closest(b)); abrirMenu(m ? m[0] : null); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') abrirMenu(null); });
+$('#verUltima').addEventListener('click', () => { sinActualizar = false; render(); });
+$('#verActual').addEventListener('click', () => { sinActualizar = true; render(); });
+function pedirNombre() { irA('ajustes'); elegirTipo('offline'); $('#nombreAjustes').focus(); $('#nombreAjustes').select(); }
+async function usarCuenta(tipo) {
+  if (tipo === 'offline' && !E.nombre) { pedirNombre(); return; }
+  try { E = await api('config', { tipo }); render(); if ($('#zona').dataset.sec === 'ajustes') llenarAjustes(); }
+  catch (e) { irA('ajustes'); $('#errAjustes').textContent = e.message; }
+}
+$('#usarOffline').addEventListener('click', () => usarCuenta('offline'));
+$('#usarPremium').addEventListener('click', () => usarCuenta('premium'));
+$('#cambiarNombre').addEventListener('click', pedirNombre);
+
+// ---- mods y capturas
+async function cargarMods() {
+  try { modsDatos = (await api('mods')).mods; } catch (e) { modsDatos = []; }
+  pintarMods();
+}
+function pintarMods() {
+  const q = $('#buscarMod').value.trim().toLowerCase(), l = modsDatos.filter((m) => !q || m.n.toLowerCase().includes(q));
+  $('#mods').innerHTML = l.map((m) => '<li>' + esc(m.n) + '<span>' + esc(m.v) + '</span></li>').join('');
+  poner('#modsTotal', modsDatos.length ? (q ? l.length + ' de ' + modsDatos.length : modsDatos.length + (modsDatos.length === 1 ? ' mod' : ' mods')) : '');
+  $('#modsVacio').hidden = l.length > 0;
+  poner('#modsVacio', modsDatos.length ? 'Ningún mod se llama así.' : 'La lista aparece cuando el modpack está publicado o instalado.');
+}
+$('#buscarMod').addEventListener('input', () => { if (modsDatos) pintarMods(); });
+async function cargarCapturas() {
+  let l = []; try { l = (await api('capturas')).capturas; } catch (e) { }
+  $('#fotosVacio').hidden = l.length > 0; $('#abrirCapturas2').hidden = !l.length;
+  poner('#fotosTotal', !l.length ? '' : l.length === 1 ? '1 captura' : l.length === 60 ? 'Las 60 más recientes' : l.length + ' capturas');
+  $('#fotos').innerHTML = l.map((x) => '<button type="button" data-foto="' + esc(x.n) + '" title="Abrir la captura"><i></i><small>' + esc(fecha(x.f)) + '</small></button>').join('');
+  for (const b of $$('#fotos button')) {
+    if (hoja !== 'capturas' || !b.isConnected) return;
+    try { b.firstChild.style.backgroundImage = 'url(' + (await api('captura', { nombre: b.dataset.foto })).src + ')'; } catch (e) { }
+  }
+}
+$('#fotos').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) api('captura', { nombre: b.dataset.foto, abrir: true }).catch(() => {}); });
+
+// ---- jugar
 async function jugar() {
-  try { E = await api('jugar', {}); render(); refrescar(); }
+  try { E = await api('jugar', { sinActualizar }); render(); refrescar(); }
   catch (e) { E.fase = 'error'; E.texto = 'No se pudo empezar'; E.error = e.message; render(); }
 }
 $('#jugar').addEventListener('click', jugar);
 $('#cancelar').addEventListener('click', async () => { try { await api('cancelar', {}); } catch (e) { } refrescar(); });
 
-// primera vez
+// ---- primera vez
 $('#formNombre').addEventListener('submit', async (ev) => {
   ev.preventDefault(); $('#errBienvenida').textContent = '';
   try { E = await api('config', { nombre: $('#nombreBienvenida').value, tipo: 'offline' }); render(); }
@@ -347,7 +533,7 @@ $('#tengoPremium').addEventListener('click', async () => {
   try { E = await api('config', { tipo: 'premium' }); render(); } catch (e) { $('#errBienvenida').textContent = e.message; }
 });
 
-// ajustes
+// ---- ajustes
 function elegirTipo(t) {
   tipoElegido = t;
   $('#tipoOffline').setAttribute('aria-pressed', t === 'offline'); $('#tipoPremium').setAttribute('aria-pressed', t === 'premium');
@@ -357,31 +543,31 @@ function notaRam() {
   const gb = +$('#ram').value / 1024, total = Math.round(E.ramTotalMB / 1024);
   $('#ramNota').textContent = !total ? 'Más memoria no siempre significa más fluidez.' : gb > total * 0.7 ? 'Tu PC tiene ' + total + ' GB: Windows puede quedarse sin memoria.' : 'Tu PC tiene ' + total + ' GB.';
 }
-$('#abrirAjustes').addEventListener('click', () => {
-  ajustes = true; $('#errAjustes').textContent = '';
+function llenarAjustes() {
+  $('#errAjustes').textContent = ''; $('#guardado').textContent = '';
   $('#nombreAjustes').value = E.nombre || ''; $('#entrar').checked = E.entrar; $('#campoEntrar').hidden = !E.comunidad.servidor;
   const ops = [...new Set([4096, 6144, 8192, 10240, 12288, 16384, E.ramMB, E.ramSugerida])].filter((x) => x === E.ramMB || !E.ramTotalMB || x < E.ramTotalMB).sort((a, b) => a - b);
   $('#ram').innerHTML = ops.map((x) => '<option value="' + x + '">' + x / 1024 + ' GB' + (x === E.ramSugerida ? ' (recomendado)' : '') + '</option>').join('');
-  $('#ram').value = String(E.ramMB); notaRam(); elegirTipo(E.tipo); render();
-});
+  $('#ram').value = String(E.ramMB); notaRam(); elegirTipo(E.tipo);
+}
 $('#ram').addEventListener('change', notaRam);
-$('#cerrarAjustes').addEventListener('click', () => { ajustes = false; render(); });
 $('#tipoOffline').addEventListener('click', () => elegirTipo('offline'));
 $('#tipoPremium').addEventListener('click', () => elegirTipo('premium'));
+$('#formAjustes').addEventListener('input', () => { $('#guardado').textContent = ''; });
 $('#formAjustes').addEventListener('submit', async (ev) => {
   ev.preventDefault(); $('#errAjustes').textContent = '';
-  try {
-    E = await api('config', { nombre: $('#nombreAjustes').value, tipo: tipoElegido, ramMB: parseInt($('#ram').value, 10), entrar: $('#entrar').checked });
-    ajustes = false; render();
-  } catch (e) { $('#errAjustes').textContent = e.message; }
+  const c = { tipo: tipoElegido, ramMB: parseInt($('#ram').value, 10), entrar: $('#entrar').checked };
+  if (tipoElegido === 'offline') c.nombre = $('#nombreAjustes').value;
+  try { E = await api('config', c); render(); llenarAjustes(); $('#guardado').textContent = 'Guardado'; }
+  catch (e) { $('#errAjustes').textContent = e.message; $('#errAjustes').scrollIntoView({ block: 'nearest' }); }
 });
 const alPulsar = (id, ruta, cuerpo) => $(id).addEventListener('click', () => api(ruta, cuerpo).catch((e) => { $('#errAjustes').textContent = e.message; $('#errAjustes').scrollIntoView({ block: 'nearest' }); }));
 alPulsar('#abrirCarpeta', 'carpeta', {});
-alPulsar('#abrirCapturas', 'carpeta', { que: 'capturas' });
+alPulsar('#abrirCapturas', 'carpeta', { que: 'capturas' }); alPulsar('#abrirCapturas2', 'carpeta', { que: 'capturas' });
 alPulsar('#abrirCuentas', 'freesm', {});
-alPulsar('#irDiscord', 'enlace', { que: 'discord' });
-alPulsar('#irWeb', 'enlace', { que: 'web' });
-async function reparar() { try { E = await api('reparar', {}); ajustes = false; render(); refrescar(); } catch (e) { $('#errAjustes').textContent = e.message; } }
+alPulsar('#navDiscord', 'enlace', { que: 'discord' });
+alPulsar('#navWeb', 'enlace', { que: 'web' });
+async function reparar() { try { E = await api('reparar', {}); irA('modpack'); elegirHoja('jugar'); render(); refrescar(); } catch (e) { $('#errAjustes').textContent = e.message; } }
 $('#reparar').addEventListener('click', reparar); $('#reparar2').addEventListener('click', reparar);
 async function informe(ev) {
   const b = ev.currentTarget, antes = b.textContent; b.disabled = true;
