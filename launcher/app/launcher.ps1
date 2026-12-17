@@ -85,7 +85,16 @@ function Start-ServidorPrueba {
     if ($script:PuertoLocal -le 0 -or ((Get-Date) - $script:EncendidoT0).TotalSeconds -lt 20) { return }
     $script:EncendidoT0 = Get-Date
     $dir = Get-AdminRuta
-    if (-not $dir -or (Test-PuertoLocal $script:PuertoLocal)) { return }
+    if (-not $dir) { return }
+    if (Test-PuertoLocal $script:PuertoLocal) {
+        # encendido pero sin el modpack: es el servidor de otra copia del panel (otra carpeta descargada)
+        $patron = 'admin\.ps1"? servir -Puerto ' + $script:PuertoLocal + '\b'
+        $mio = [System.IO.Path]::GetFullPath((Join-Path $dir 'admin.ps1'))
+        $otros = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match $patron -and $_.CommandLine -notlike "*$mio*" })
+        if (-not $otros.Count) { return }
+        foreach ($o in $otros) { Stop-Process -Id $o.ProcessId -Force -ErrorAction SilentlyContinue }
+        for ($i = 0; $i -lt 12 -and (Test-PuertoLocal $script:PuertoLocal); $i++) { Start-Sleep -Milliseconds 250 }
+    }
     $opc = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden'
     try {
         $p = Start-Process -FilePath $PSExe -ArgumentList "$opc -File `"$(Join-Path $dir 'admin.ps1')`" servir -Puerto $($script:PuertoLocal)" -WindowStyle Hidden -PassThru

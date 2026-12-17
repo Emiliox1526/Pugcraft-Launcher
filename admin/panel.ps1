@@ -206,7 +206,7 @@ function Get-EstadoUi {
     $prueba = $false
     if ($script:PruebaPid -and (Test-Vivo $script:PruebaPid)) { $prueba = $true }
     @{
-        modo = [string]$cfg.Mode; configurado = $configurado; version = [string]$cfg.Version; nombre = [string]$cfg.PackName
+        modo = [string]$cfg.Mode; configurado = $configurado; otraCopia = [string](Get-OtraCopia); version = [string]$cfg.Version; nombre = [string]$cfg.PackName
         packDir = [string]$cfg.PackDir; packOk = [bool]($cfg.PackDir -and (Test-Path -LiteralPath ([string]$cfg.PackDir)))
         publicUrl = [string]$cfg.PublicUrl
         ajustes = @{ packDir = [string]$cfg.PackDir; vpsHost = [string]$cfg.VpsHost; vpsUser = [string]$cfg.VpsUser; vpsPort = [int]$cfg.VpsPort
@@ -371,6 +371,19 @@ function Invoke-Candado([string]$ruta, $cuerpo, $cabeceras) {
     @{ bloqueado = $true; error = 'Escribe la contraseña del administrador.' }
 }
 
+# Otra carpeta del panel en este PC, ya configurada, cuando esta no lo esta (pasa al descargar otra vez la release).
+function Get-OtraCopia {
+    if (-not $env:LOCALAPPDATA) { return $null }
+    if ([string](Get-AdminCfg).PublicUrl) { return $null }
+    $a = Read-JsonSafe (Join-Path $env:LOCALAPPDATA 'Pugcraft\admin.json')
+    if (-not $a -or -not $a.ruta) { return $null }
+    $otra = [string]$a.ruta
+    if ([System.IO.Path]::GetFullPath($otra).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($Tool).TrimEnd('\')) { return $null }
+    $c = Read-JsonSafe (Join-Path $otra 'admin-config.json')
+    if ($c -and [string]$c.PublicUrl -and (Test-Path -LiteralPath (Join-Path $otra 'panel.ps1'))) { return $otra }
+    $null
+}
+
 function Test-Conexion {
     $cfg = Get-AdminCfg
     $url = ([string]$cfg.PublicUrl).TrimEnd('/')
@@ -482,6 +495,15 @@ $Api = {
             $script:PruebaPid = $p.Id
             return @{ ok = $true }
         }
+        'usar-otra' {
+            $otra = Get-OtraCopia
+            if (-not $otra) { throw 'No hay otra carpeta configurada.' }
+            $exe = Join-Path (Split-Path -Parent $otra) 'Administrador.exe'
+            if (Test-Path -LiteralPath $exe) { Start-Process -FilePath $exe | Out-Null }
+            else { Start-Process -FilePath $PSExe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $otra 'panel.ps1')`"" -WindowStyle Hidden | Out-Null }
+            $script:PugStop = $true
+            return @{ ok = $true }
+        }
         'abrir' {
             $cfg = Get-AdminCfg
             switch ([string]$cuerpo.que) {
@@ -512,7 +534,8 @@ if (-not $SinVentana) {
     }
     # el launcher de jugadores de este PC busca aqui el panel para ofrecer el boton Administrar
     if ($env:LOCALAPPDATA) {
-        try { Write-JsonAtomic (Join-Path $env:LOCALAPPDATA 'Pugcraft\admin.json') @{ ruta = $Tool } } catch { }
+        # una copia recien descargada y sin configurar no le quita el sitio a la que ya funciona
+        try { if (-not (Get-OtraCopia)) { Write-JsonAtomic (Join-Path $env:LOCALAPPDATA 'Pugcraft\admin.json') @{ ruta = $Tool } } } catch { }
     }
 }
 try {

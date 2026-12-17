@@ -129,6 +129,12 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--fond
 
   <main class="contenido" id="contenido" data-vista="publicar">
 
+    <div class="tarea" id="otraCopia" hidden>
+      <p class="linea">Ya tienes Pugcraft configurado en otra carpeta</p>
+      <p class="det">Esta carpeta es una copia nueva, sin tu historial. Tu panel de siempre está en <b id="otraRuta"></b>. Para actualizarlo, copia encima el contenido de esta descarga.</p>
+      <div class="fila" style="margin-top:6px"><button class="btn" type="button" id="usarOtra">Abrir mi panel de siempre</button></div>
+    </div>
+
     <div id="tarea" class="tarea" hidden aria-live="polite">
       <p class="linea" id="tareaLinea"></p>
       <div class="barra" id="tareaBarra"><i id="tareaRelleno"></i></div>
@@ -470,6 +476,7 @@ $('#tareaCerrar').addEventListener('click', () => { avisoLocal = null; resultado
 // ------------------------------------------------------------------ render general
 function render() {
   if (!E) return;
+  $('#otraCopia').hidden = !E.otraCopia; $('#otraRuta').textContent = E.otraCopia ? E.otraCopia.replace(/\\admin$/i, '') : '';
   renderTarea();
   renderLateral();
   // al terminar una publicacion se vuelve a revisar
@@ -774,6 +781,7 @@ $('#cambiarClave').addEventListener('click', async () => {
   } catch (e) { $('#claveEstado').className = 'mal'; $('#claveEstado').textContent = e.message; }
 });
 
+$('#usarOtra').addEventListener('click', () => { api('usar-otra', {}).then(() => { $('#perdido').querySelector('h2').textContent = 'Se abrió tu panel de siempre'; $('#perdido').querySelector('p').textContent = 'Puedes cerrar esta ventana.'; $('#perdido').classList.add('si'); }).catch((e) => mostrarError(e.message)); });
 setInterval(() => { api('latido').catch(() => {}); }, 4000);
 refrescar();
 </script>

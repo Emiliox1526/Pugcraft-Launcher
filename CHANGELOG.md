@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.5.3
+
+**Administrador**
+
+- Si abres una copia nueva del panel (por ejemplo, al descargar otra vez la release), ya no le quita el sitio a la que tienes configurada. Te avisa y te ofrece abrir tu panel de siempre.
+- El launcher usa siempre la dirección del panel configurado, y si el puerto del servidor de prueba lo ocupa otra copia, lo cambia por el correcto.
+
 ## 1.5.2
 
 **Administrador**

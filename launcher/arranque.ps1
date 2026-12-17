@@ -104,8 +104,11 @@ try { $tengo = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexExcepti
 if (-not $tengo) { exit 0 }
 try {
     $sj = Join-Path $Raiz 'servidor.json'
+    # en el PC del administrador manda la direccion del panel registrado, aunque ya hubiera otra guardada
+    $u = Get-UrlDelPanel
+    $guardada = ''; try { $guardada = ([string]((Get-Content -LiteralPath $sj -Raw -Encoding UTF8 | ConvertFrom-Json).url)).TrimEnd('/') } catch { }
+    if ($u -and $u -ne $guardada) { [System.IO.File]::WriteAllText($sj, (ConvertTo-Json -InputObject ([ordered]@{ url = $u })), $Utf8) }
     if (-not (Test-Path -LiteralPath $sj)) {
-        $u = Get-UrlDelPanel
         if ($u) { [System.IO.File]::WriteAllText($sj, (ConvertTo-Json -InputObject ([ordered]@{ url = $u })), $Utf8) }
         elseif (-not (Request-Servidor $sj)) { return }
     }
