@@ -61,13 +61,54 @@ function Update-App([string]$url) {
     }
 }
 
+# Copia del launcher que viene con el panel (Pugcraft-Admin\launcher): no se ejecuta desde aqui, porque se
+# actualizaria dentro de la carpeta del administrador. Se instala como la de un jugador, con la direccion
+# del panel, y se abre esa. Asi el administrador no tiene que pegar ninguna direccion.
+function Read-CfgAdmin([string]$tool) {
+    try { return (Get-Content -LiteralPath (Join-Path $tool 'admin-config.json') -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
+}
+
+# En el PC del administrador, el launcher instalado toma la direccion del panel en vez de pedirla.
+function Get-UrlDelPanel {
+    if (-not $env:LOCALAPPDATA) { return '' }
+    try { $a = Get-Content -LiteralPath (Join-Path $env:LOCALAPPDATA 'Pugcraft\admin.json') -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return '' }
+    if (-not $a -or -not $a.ruta) { return '' }
+    $cfg = Read-CfgAdmin ([string]$a.ruta)
+    if ($cfg) { return ([string]$cfg.PublicUrl).TrimEnd('/') }
+    ''
+}
+
+function Start-DesdeAdmin {
+    $tool = Join-Path (Split-Path -Parent $Raiz) 'admin'
+    if (-not (Test-Path -LiteralPath (Join-Path $tool 'panel.ps1'))) { return $false }
+    $cfg = Read-CfgAdmin $tool
+    $url = if ($cfg) { ([string]$cfg.PublicUrl).TrimEnd('/') } else { '' }
+    if (-not $url) { throw 'Primero abre Administrador.exe y, en Ajustes, elige dónde se publica (el modo de prueba sirve).' }
+    $nombre = if ($cfg.PackName) { [string]$cfg.PackName } else { 'Pugcraft' }
+    . (Join-Path $App 'servidor.ps1')
+    if ($env:LOCALAPPDATA) { try { Write-JsonAtomic (Join-Path $env:LOCALAPPDATA 'Pugcraft\admin.json') @{ ruta = $tool } } catch { } }
+    $exe = Join-Path $tool "$nombre.exe"
+    New-ProgramaJugador $Raiz $url $exe
+    Start-Process -FilePath $exe | Out-Null
+    $true
+}
+
+if (-not $SoloActualizar -and -not (Test-Path -LiteralPath (Join-Path $Raiz 'servidor.json'))) {
+    try { if (Start-DesdeAdmin) { exit 0 } }
+    catch { Show-Error "No se pudo abrir Pugcraft.`r`n`r`n$($_.Exception.Message)"; exit 1 }
+}
+
 $mutex = New-Object System.Threading.Mutex($false, 'Local\PugcraftLauncher')
 $tengo = $false
 try { $tengo = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
 if (-not $tengo) { exit 0 }
 try {
     $sj = Join-Path $Raiz 'servidor.json'
-    if (-not (Test-Path -LiteralPath $sj) -and -not (Request-Servidor $sj)) { return }
+    if (-not (Test-Path -LiteralPath $sj)) {
+        $u = Get-UrlDelPanel
+        if ($u) { [System.IO.File]::WriteAllText($sj, (ConvertTo-Json -InputObject ([ordered]@{ url = $u })), $Utf8) }
+        elseif (-not (Request-Servidor $sj)) { return }
+    }
     $url = ([string]((Get-Content -LiteralPath $sj -Raw -Encoding UTF8 | ConvertFrom-Json).url)).TrimEnd('/')
     try { Update-App $url } catch { }
     if ($SoloActualizar) { return }

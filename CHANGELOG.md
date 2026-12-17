@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.5.2
+
+**Administrador**
+
+- El launcher ya no pide la dirección del servidor en el PC del administrador: la toma del panel.
+- Abrir `launcher\Pugcraft.exe` desde la carpeta del administrador instala el launcher con la dirección de tu servidor y lo abre.
+
 ## 1.5.1
 
 **Modo de prueba (servidor en tu PC)**
