@@ -24,6 +24,15 @@
 .nav .punto { border-radius: 50%; }
 .nav button.aviso .punto { display: block; }
 .lateral .espacio { flex: 1; }
+.volver { margin: 0 14px 14px; justify-content: flex-start; }
+
+/* contrasena */
+.candado { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: linear-gradient(#a3a6ac, #6d7076); }
+.candado.si { display: flex; }
+.candado form { position: relative; top: 50px; width: 420px; max-width: calc(100vw - 40px); background: var(--fondo); border-radius: var(--radio); padding: 26px 30px 22px; box-shadow: var(--sombra); }
+.candado form::before { content: ""; position: absolute; right: 22px; bottom: calc(100% - 7px); width: 170px; height: 156px; background: url(pug.webp) center/contain no-repeat; }
+.candado .mal { min-height: 1.5em; margin: 2px 4px 6px; }
+.candado .pie { justify-content: space-between; padding-top: 4px; }
 .srv { margin: 0 22px; font-size: 13px; font-weight: 600; line-height: 1.35; }
 .srv i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; background: #5b5e64; }
 .srv.on i { background: #7fd35b; }
@@ -113,6 +122,7 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--fond
       <button type="button" data-ir="ajustes">Ajustes<i class="punto"></i></button>
     </nav>
     <div class="espacio"></div>
+    <button class="btn volver" type="button" id="volver" hidden>Volver al launcher</button>
     <p class="juego" id="juego" hidden></p>
     <div class="srv" id="srv"><i></i><span id="srvTexto">Comprobando…</span></div>
   </aside>
@@ -308,6 +318,18 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--fond
           </div>
         </div>
 
+        <div class="tarjeta">
+          <h3>Contraseña del administrador</h3>
+          <p class="peque">Se pide al entrar al panel, también desde el launcher. No se guarda tal cual: solo una huella cifrada que no se puede revertir.</p>
+          <div class="dos">
+            <label class="campo"><span>Contraseña actual</span><input type="password" id="claveActual" autocomplete="current-password"></label>
+            <span></span>
+            <label class="campo"><span>Nueva</span><input type="password" id="claveNueva" autocomplete="new-password"></label>
+            <label class="campo"><span>Repítela</span><input type="password" id="claveRepetir" autocomplete="new-password"></label>
+          </div>
+          <div class="fila"><button class="btn" type="button" id="cambiarClave">Cambiar contraseña</button><span id="claveEstado" role="status"></span></div>
+        </div>
+
         <details class="tarjeta" id="avanzado">
           <summary style="cursor:pointer;font: 700 19px/1.2 var(--texto);color:var(--claro)">Avanzado</summary>
           <label class="campo" style="margin-top:12px">
@@ -330,10 +352,25 @@ details.logs pre { margin: 8px 0 2px; padding: 10px 12px; background: var(--fond
   </main>
 </div>
 
+<div class="candado si" id="candado">
+  <form id="formClave" autocomplete="on">
+    <h2 id="candTitulo">Área de administrador</h2>
+    <p class="sub" id="candTexto">Escribe tu contraseña para entrar.</p>
+    <input type="text" name="username" value="Pugcraft administrador" autocomplete="username" hidden>
+    <label class="campo"><span>Contraseña</span><input type="password" id="clave" autocomplete="current-password" required></label>
+    <label class="campo" id="campoRepetir" hidden><span>Repítela</span><input type="password" id="claveRep" autocomplete="new-password"></label>
+    <p class="mal" id="candError" role="alert"></p>
+    <div class="pie">
+      <button class="principal" type="submit" id="entrar" style="height:48px;font-size:18px">Entrar</button>
+      <button class="btn suave" type="button" id="candVolver" hidden>Volver al launcher</button>
+    </div>
+  </form>
+</div>
+
 <div class="perdido" id="perdido" role="alert">
   <div>
     <h2>La ventana perdió la conexión</h2>
-    <p class="sub" style="margin:0 auto">Cierra esta ventana y abre Administrador.exe otra vez.</p>
+    <p class="sub" style="margin:0 auto">Cierra esta ventana y vuelve a abrir el panel.</p>
   </div>
 </div>
 
@@ -350,11 +387,12 @@ let avisoLocal = null, resultado = null, tareaDescartada = 0, tareaVista = null,
 async function api(ruta, cuerpo) {
   const r = await fetch('/api/' + ruta, {
     method: cuerpo === undefined ? 'GET' : 'POST',
-    headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' },
+    headers: { 'X-Token': TOKEN, 'X-Sesion': sessionStorage.getItem('sesion') || '', 'Content-Type': 'application/json' },
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo)
   });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || 'Algo salió mal');
+  if (j.bloqueado) { cerrarCandado(false); throw new Error(j.error); }
   return j;
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -366,8 +404,8 @@ function programar() {
   temporizador = setTimeout(refrescar, E && E.tarea && E.tarea.activa ? 500 : 1500);
 }
 async function refrescar() {
-  try { E = await api('estado'); fallos = 0; $('#perdido').classList.remove('si'); render(); }
-  catch (e) { if (++fallos >= 4) $('#perdido').classList.add('si'); }
+  try { E = await api('estado'); fallos = 0; $('#perdido').classList.remove('si'); cerrarCandado(true); render(); }
+  catch (e) { if (!abierto && $('#candado').classList.contains('si')) return; if (++fallos >= 4) $('#perdido').classList.add('si'); }
   programar();
 }
 
@@ -695,6 +733,46 @@ $('#copiarClave').addEventListener('click', async () => {
 $('#abrirModpack').addEventListener('click', () => accion('abrir', { que: 'modpack' }));
 $('#reempaquetar').addEventListener('click', () => accion('launcher-forzar'));
 $('#resubir').addEventListener('click', () => accion('resubir'));
+
+// ---- contrasena y vuelta al launcher
+const VOLVER = (() => { const v = new URLSearchParams(location.search).get('volver') || ''; return /^http:\/\/127\.0\.0\.1:\d+\/$/.test(v) ? v : ''; })();
+$('#volver').hidden = $('#candVolver').hidden = !VOLVER;
+const irVolver = () => { location.href = VOLVER; };
+$('#volver').addEventListener('click', irVolver); $('#candVolver').addEventListener('click', irVolver);
+let hayClave = true, abierto = false;
+function cerrarCandado(ok) {
+  abierto = ok; $('#candado').classList.toggle('si', !ok);
+  if (ok) return;
+  clearTimeout(temporizador);
+  api('clave').then((x) => {
+    hayClave = x.hay;
+    $('#candTitulo').textContent = hayClave ? 'Área de administrador' : 'Crea tu contraseña';
+    $('#candTexto').textContent = hayClave ? 'Escribe tu contraseña para entrar.' : 'Se pedirá cada vez que entres al panel. Usa al menos 6 caracteres.';
+    $('#campoRepetir').hidden = hayClave; $('#claveRep').required = !hayClave;
+    $('#clave').autocomplete = hayClave ? 'current-password' : 'new-password';
+    $('#entrar').textContent = hayClave ? 'Entrar' : 'Crear y entrar';
+    $('#clave').focus();
+  }).catch(() => {});
+}
+$('#formClave').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('#candError').textContent = ''; $('#entrar').disabled = true;
+  try {
+    const x = await api(hayClave ? 'entrar' : 'crear-clave', { clave: $('#clave').value, repetir: $('#claveRep').value });
+    sessionStorage.setItem('sesion', x.sesion);
+    $('#clave').value = ''; $('#claveRep').value = '';
+    cerrarCandado(true); refrescar();
+  } catch (e) { $('#candError').textContent = e.message; $('#clave').select(); }
+  $('#entrar').disabled = false;
+});
+$('#cambiarClave').addEventListener('click', async () => {
+  $('#claveEstado').className = ''; $('#claveEstado').textContent = '';
+  try {
+    await api('cambiar-clave', { actual: $('#claveActual').value, nueva: $('#claveNueva').value, repetir: $('#claveRepetir').value });
+    ['#claveActual', '#claveNueva', '#claveRepetir'].forEach((s) => { $(s).value = ''; });
+    $('#claveEstado').className = 'ok'; $('#claveEstado').textContent = 'Contraseña cambiada.';
+  } catch (e) { $('#claveEstado').className = 'mal'; $('#claveEstado').textContent = e.message; }
+});
 
 setInterval(() => { api('latido').catch(() => {}); }, 4000);
 refrescar();

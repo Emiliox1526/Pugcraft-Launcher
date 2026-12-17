@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.5.0
+
+**Administrador**
+
+- El panel se abre desde el launcher de jugadores con el botón **Administrar**, en la misma ventana. Solo aparece en el PC donde está el panel.
+- El panel pide contraseña. La primera vez la creas; se guarda solo su huella cifrada (PBKDF2-SHA256) y se cambia en **Ajustes**.
+- Si el panel ya está abierto, **Administrador.exe** muestra ese mismo en vez de abrir otro.
+
 ## 1.4.1
 
 **Administrador**

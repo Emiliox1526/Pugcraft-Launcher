@@ -26,6 +26,7 @@ if (-not $Servidor) { throw 'Falta la direccion del servidor (servidor.json).' }
 $Servidor = $Servidor.TrimEnd('/')
 # una instalacion hecha con el nombre anterior (SpicedCider) sigue en su carpeta hasta que se abra Pugcraft.exe
 $viejo = Join-Path $env:LOCALAPPDATA 'SpicedCider'
+$DatosPropios = -not $Datos     # instalacion normal de este PC (no la de prueba del panel)
 if (-not $Datos) { $Datos = if ((Split-Path -Parent $Raiz) -eq $viejo) { $viejo } else { Join-Path $env:LOCALAPPDATA 'Pugcraft' } }
 
 $EstadoDir     = Join-Path $Datos 'estado'
@@ -221,8 +222,37 @@ function Get-EstadoUi {
         instalado = [bool]$ins; versionLocal = $vl; versionRemota = $vr
         minecraft = $(if ($script:Remoto) { $script:Remoto.minecraft } else { '' }); servidorOk = $script:ServidorOk; novedades = @($script:Novedades)
         entrar = [bool]$cfg.entrar; ramTotalMB = $script:RamTotalMB; ramSugerida = (Get-RamSugerida); comunidad = (Get-ComunidadUi)
-        premiumListo = (Test-Path -LiteralPath (Join-Path $FreesmDir 'freesmlauncher.exe'))
+        premiumListo = (Test-Path -LiteralPath (Join-Path $FreesmDir 'freesmlauncher.exe')); admin = [bool](Get-AdminDir)
     }
+}
+
+# ------------------------------------------------------------------ area de administrador
+# Solo aparece en el PC del administrador: el panel deja su carpeta en %LOCALAPPDATA%\Pugcraft\admin.json.
+# El launcher no comprueba la contrasena: la pide el propio panel, que es quien guarda su huella.
+function Get-AdminDir {
+    if ($Prueba -or -not $DatosPropios -or -not $env:LOCALAPPDATA) { return $null }
+    $a = Read-JsonSafe (Join-Path $env:LOCALAPPDATA 'Pugcraft\admin.json')
+    if ($a -and $a.ruta -and (Test-Path -LiteralPath (Join-Path ([string]$a.ruta) 'panel.ps1'))) { return [string]$a.ruta }
+    $null
+}
+
+function Open-Admin {
+    $dir = Get-AdminDir
+    if (-not $dir) { throw 'El panel de administrador no está en este PC.' }
+    $pj = Join-Path $dir 'estado\panel.json'
+    $p = Read-JsonSafe $pj
+    if (-not ($p -and $p.url -and (Test-Vivo ([int]$p.pid)))) {
+        $opc = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden'
+        [void](Start-Process -FilePath $PSExe -ArgumentList "$opc -File `"$(Join-Path $dir 'panel.ps1')`" -Incrustado" -WindowStyle Hidden -PassThru)
+        $p = $null
+        for ($i = 0; $i -lt 60 -and -not $p; $i++) {
+            Start-Sleep -Milliseconds 250
+            $x = Read-JsonSafe $pj
+            if ($x -and $x.url -and (Test-Vivo ([int]$x.pid))) { $p = $x }
+        }
+        if (-not $p) { throw 'No se pudo abrir el panel de administrador.' }
+    }
+    @{ url = ([string]$p.url) + '?volver=' + [uri]::EscapeDataString($url) }
 }
 
 function Set-Config($c) {
@@ -248,6 +278,7 @@ $Api = {
         'estado' { return (Get-EstadoUi) }
         'latido' { $script:Latido = Get-Date; return @{ ok = $true } }
         'config' { Set-Config $cuerpo; return (Get-EstadoUi) }
+        'admin' { return (Open-Admin) }
         'jugar' {
             $t = Read-JsonSafe $TrabajoPath
             if ($t -and $t.fase -eq 'preparando' -and (Test-Vivo $t.pid)) { return (Get-EstadoUi) }

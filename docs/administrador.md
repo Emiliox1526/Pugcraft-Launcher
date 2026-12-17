@@ -13,6 +13,16 @@ Tú editas el modpack como siempre, en tu carpeta de Modrinth. Cuando quieras ma
 
 Todo lo que genera el panel (hashes, historial, avisos) se guarda en `admin/estado/`, y las versiones guardadas en `admin/copias/`. Si tienes tu propio Freesm en `admin/FreesmLauncher/`, se reparte ese; si no, se descarga la versión oficial.
 
+## Entrar con contraseña
+
+La primera vez que abras el panel te pide crear una contraseña, y después la pide cada vez que entras. No se guarda tal cual: en `admin/admin-config.json` solo queda una huella cifrada (PBKDF2-SHA256 con sal), que no se puede convertir otra vez en la contraseña. Se cambia en **Ajustes > Contraseña del administrador**.
+
+**Desde el launcher.** Cuando ya abriste el panel una vez en tu PC, el launcher de jugadores muestra **Administrar** en la barra lateral. Abre el panel en la misma ventana, después de pedir la contraseña; **Volver al launcher** te devuelve al juego. Tus amigos no ven ese botón: el panel solo existe en tu PC.
+
+**Si la olvidas.** Cierra el panel, abre `admin/admin-config.json` con el Bloc de notas, borra el bloque `"Clave"` y guarda. Al abrir el panel te pedirá crear una nueva.
+
+La contraseña evita que otra persona que use tu PC entre al panel desde el launcher. No protege tus archivos: quien pueda abrir tus carpetas puede leer o cambiar la configuración.
+
 ## El panel
 
 **Publicar.** Compara tu carpeta del modpack con lo último que publicaste y lista lo que cambió: archivos nuevos, cambiados y los que se quitarán a tus jugadores. Escribe un mensaje corto (lo verán tus jugadores en Novedades) y pulsa **Publicar**. Si quieres un número de versión distinto al que sugiere, pulsa «Elegir otro número».

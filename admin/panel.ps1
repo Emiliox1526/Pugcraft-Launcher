@@ -4,6 +4,7 @@
 # Compatible con Windows PowerShell 5.1.
 param(
     [switch]$SinVentana,
+    [switch]$Incrustado,     # lo abre el launcher de jugadores: se muestra en su ventana
     [int]$PuertoBase = 47900
 )
 $ErrorActionPreference = 'Stop'
@@ -26,6 +27,7 @@ $LogPath   = Join-Path $Estado 'changelog.txt'
 $LauDb     = Join-Path $Estado 'launcher-publicado.json'
 $ServePid  = Join-Path $Estado 'serve.pid'
 $Copias    = Join-Path $Tool 'copias'
+$PanelJson = Join-Path $Estado 'panel.json'
 New-Item -ItemType Directory -Force -Path $Estado | Out-Null
 
 $script:ArrancadoEn = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
@@ -303,6 +305,72 @@ function Initialize-PackDir {
     if ($nueva -ne $dir) { Save-AdminCfg @{ PackDir = $nueva } }
 }
 
+# ------------------------------------------------------------------ contrasena
+# No se guarda la contrasena: solo su huella PBKDF2-SHA256 con sal aleatoria, en admin-config.json.
+# Cada ventana que entra recibe una sesion; sin ella la API solo deja ver si hay que crear o escribir la contrasena.
+$script:Sesiones = @{}
+$script:Fallos = 0
+$IterClave = 210000
+
+function Get-Huella([string]$clave, [byte[]]$sal, [int]$iter) {
+    $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes($clave, $sal, $iter, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+    try { $kdf.GetBytes(32) } finally { $kdf.Dispose() }
+}
+
+function Get-ClaveGuardada {
+    $c = Read-JsonSafe $CfgPath
+    if ($c -and $c.Clave -and $c.Clave.hash -and $c.Clave.sal) { return $c.Clave }
+    $null
+}
+
+function Set-Clave([string]$clave) {
+    if ($clave.Length -lt 6) { throw 'La contraseña necesita al menos 6 caracteres.' }
+    $sal = New-Object byte[] 16
+    (New-Object System.Security.Cryptography.RNGCryptoServiceProvider).GetBytes($sal)
+    $h = Get-Huella $clave $sal $IterClave
+    Save-AdminCfg @{ Clave = [ordered]@{ tipo = 'pbkdf2-sha256'; iter = $IterClave; sal = [Convert]::ToBase64String($sal); hash = [Convert]::ToBase64String($h) } }
+}
+
+function Test-Clave([string]$clave) {
+    $g = Get-ClaveGuardada
+    if (-not $g) { return $false }
+    $h = Get-Huella $clave ([Convert]::FromBase64String([string]$g.sal)) ([int]$g.iter)
+    $esperado = [Convert]::FromBase64String([string]$g.hash)
+    $dif = $h.Length -bxor $esperado.Length
+    for ($i = 0; $i -lt [math]::Min($h.Length, $esperado.Length); $i++) { $dif = $dif -bor ($h[$i] -bxor $esperado[$i]) }
+    $dif -eq 0
+}
+
+function New-Sesion {
+    $s = New-PugToken
+    $script:Sesiones[$s] = $true
+    $script:Fallos = 0
+    @{ ok = $true; sesion = $s }
+}
+
+function Invoke-Candado([string]$ruta, $cuerpo, $cabeceras) {
+    switch ($ruta) {
+        'clave' { return @{ hay = [bool](Get-ClaveGuardada) } }
+        'crear-clave' {
+            if (Get-ClaveGuardada) { throw 'Ya hay una contraseña. Escríbela para entrar.' }
+            $c = [string]$cuerpo.clave
+            if ($c -ne [string]$cuerpo.repetir) { throw 'Las dos contraseñas no coinciden.' }
+            Set-Clave $c
+            return (New-Sesion)
+        }
+        'entrar' {
+            # cada fallo tarda mas en responder, para que no se pueda probar a ciegas
+            if (Test-Clave ([string]$cuerpo.clave)) { return (New-Sesion) }
+            $script:Fallos++
+            Start-Sleep -Milliseconds ([math]::Min(10000, 700 * $script:Fallos))
+            throw 'Contraseña incorrecta.'
+        }
+    }
+    $s = $null; if ($cabeceras) { $s = [string]$cabeceras['X-Sesion'] }
+    if ($s -and $script:Sesiones.ContainsKey($s)) { return $null }
+    @{ bloqueado = $true; error = 'Escribe la contraseña del administrador.' }
+}
+
 function Test-Conexion {
     $cfg = Get-AdminCfg
     $url = ([string]$cfg.PublicUrl).TrimEnd('/')
@@ -332,8 +400,18 @@ function Open-Carpeta([string]$ruta, [bool]$seleccionar = $false) {
 
 # ------------------------------------------------------------------ API de la ventana
 $Api = {
-    param($metodo, $ruta, $cuerpo, $query)
+    param($metodo, $ruta, $cuerpo, $query, $cabeceras)
+    if ($ruta -ne 'latido' -and $ruta -ne 'salir') {
+        $bloqueo = Invoke-Candado $ruta $cuerpo $cabeceras
+        if ($null -ne $bloqueo) { return $bloqueo }
+    }
     switch ($ruta) {
+        'cambiar-clave' {
+            if (-not (Test-Clave ([string]$cuerpo.actual))) { Start-Sleep -Milliseconds 700; throw 'La contraseña actual no es correcta.' }
+            if ([string]$cuerpo.nueva -ne [string]$cuerpo.repetir) { throw 'Las dos contraseñas nuevas no coinciden.' }
+            Set-Clave ([string]$cuerpo.nueva)
+            return @{ ok = $true }
+        }
         'estado'   { return (Get-EstadoUi) }
         'latido'   { $script:Latido = Get-Date; return @{ ok = $true } }
         'historial' { return @{ versiones = @(Get-Historial) } }
@@ -426,7 +504,16 @@ if (-not $SinVentana) {
     $mutex = New-Object System.Threading.Mutex($false, 'Local\PugcraftAdminPanel')
     $tengo = $false
     try { $tengo = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
-    if (-not $tengo) { exit 0 }
+    if (-not $tengo) {
+        # ya esta abierto (por ejemplo dentro del launcher): se muestra ese mismo panel
+        $p = Read-JsonSafe $PanelJson
+        if (-not $Incrustado -and $p -and $p.url -and (Test-Vivo ([int]$p.pid))) { [void](Open-Ventana ([string]$p.url) 1180 780 (Join-Path $Estado 'ventana')) }
+        exit 0
+    }
+    # el launcher de jugadores de este PC busca aqui el panel para ofrecer el boton Administrar
+    if ($env:LOCALAPPDATA) {
+        try { Write-JsonAtomic (Join-Path $env:LOCALAPPDATA 'Pugcraft\admin.json') @{ ruta = $Tool } } catch { }
+    }
 }
 try {
     try { Initialize-PackDir } catch { }
@@ -435,7 +522,8 @@ try {
     $url = "http://127.0.0.1:$($srv.Port)/"
     if ($SinVentana) { Write-Host "URL=$url TOKEN=$token" }
     $ventana = $null; $abierta = Get-Date
-    if (-not $SinVentana) { $ventana = Open-Ventana $url 1180 780 (Join-Path $Estado 'ventana') }
+    if (-not $SinVentana) { Write-JsonAtomic $PanelJson @{ pid = $PID; url = $url } }
+    if (-not $SinVentana -and -not $Incrustado) { $ventana = Open-Ventana $url 1180 780 (Join-Path $Estado 'ventana') }
     $tick = {
         if ($SinVentana) { return }
         $seg = ((Get-Date) - $abierta).TotalSeconds
@@ -447,11 +535,13 @@ try {
         Start-PugLoop -Srv $srv -UiDir (Join-Path $App 'ui') -Inicio (Join-Path $Tool 'panel.html') -Api $Api -Token $token -OnTick $tick
     } finally {
         try { $srv.Listener.Stop() } catch { }
+        $p = Read-JsonSafe $PanelJson
+        if ($p -and [int]$p.pid -eq $PID) { Remove-Item -LiteralPath $PanelJson -Force -ErrorAction SilentlyContinue }
     }
 } catch {
     $msg = $_.Exception.Message
     try { [System.IO.File]::AppendAllText((Join-Path $Estado 'panel-error.txt'), ("{0:yyyy-MM-dd HH:mm:ss}  {1}`r`n" -f (Get-Date), $msg), $Utf8) } catch { }
-    if ($IsWin -and -not $SinVentana) {
+    if ($IsWin -and -not $SinVentana -and -not $Incrustado) {
         try {
             Add-Type -AssemblyName System.Windows.Forms
             [void][System.Windows.Forms.MessageBox]::Show("No se pudo abrir el panel.`r`n`r`n$msg", 'Pugcraft - administrador', 'OK', 'Error')

@@ -62,7 +62,7 @@ function Send-Static($ctx, [string]$UiDir, [string]$rel, [string]$Token, [string
     }
 }
 
-# Bucle principal. $Api recibe: metodo, ruta (sin /api/), cuerpo (objeto o $null), query.
+# Bucle principal. $Api recibe: metodo, ruta (sin /api/), cuerpo (objeto o $null), query, cabeceras.
 # $OnTick se ejecuta cada ~500 ms mientras no hay peticiones. Para parar: $script:PugStop = $true
 function Start-PugLoop {
     param($Srv, [string]$UiDir, [scriptblock]$Api, [string]$Token, [scriptblock]$OnTick, [string]$Inicio = '')
@@ -92,7 +92,7 @@ function Start-PugLoop {
                     if ($raw) { $body = $raw | ConvertFrom-Json }
                 }
                 try {
-                    $res = & $Api $req.HttpMethod $path.Substring(5) $body $req.QueryString
+                    $res = & $Api $req.HttpMethod $path.Substring(5) $body $req.QueryString $req.Headers
                     if ($null -eq $res) { $res = @{ ok = $true } }
                     Send-Json $ctx $res
                 } catch {

@@ -12,7 +12,7 @@ Launcher de Minecraft para Windows que mantiene a todos los jugadores de un serv
 
 **Para los jugadores:** instala todo solo, se actualiza al jugar, muestra quién está conectado, entra directo al servidor, enseña anuncios, normas, la lista de mods y las capturas, y crea un informe cuando algo falla.
 
-**Para el administrador:** publica con un botón, resume qué mods cambiaron, avisa si hay mods repetidos, vuelve a una versión anterior, pone el servidor en mantenimiento y anuncia cada versión en Discord.
+**Para el administrador:** entra desde el mismo launcher con una contraseña, publica con un botón, resume qué mods cambiaron, avisa si hay mods repetidos, vuelve a una versión anterior, pone el servidor en mantenimiento y anuncia cada versión en Discord.
 
 ![Panel del administrador](docs/panel.png)
 

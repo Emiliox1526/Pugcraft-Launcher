@@ -153,6 +153,7 @@
       <span class="espacio"></span>
       <button type="button" id="navWeb"><svg class="ico" data-ico="web"></svg><span>Página web</span></button>
       <button type="button" id="navDiscord"><svg class="ico" data-ico="chat"></svg><span>Discord</span></button>
+      <button type="button" id="navAdmin" hidden><svg class="ico" data-ico="candado"></svg><span>Administrar</span></button>
       <button type="button" data-sec="ajustes"><svg class="ico" data-ico="ajustes"></svg><span>Ajustes</span></button>
     </nav>
   </aside>
@@ -343,6 +344,7 @@ const ICONOS = {
   servidor: ['............', '.ssssssssss.', '.saaaaaaaas.', '.sagaAAAAas.', '.saaaaaaaas.', '.ssssssssss.', '.saaaaaaaas.', '.sagaAAAAas.', '.saaaaaaaas.', '.ssssssssss.', '...cc..cc...', '............'],
   chat: ['............', '.AAAAAAAAAA.', 'AaaaaaaaaaaA', 'AaaaaaaaaaaA', 'AabbaabbaabA', 'AabbaabbaabA', 'AaaaaaaaaaaA', 'AaaaaaaaaaaA', '.AAAAAaaAAA.', '.....AaA....', '.....AA.....', '............'],
   web: ['............', 'cccccccccccc', 'cOooooooooOc', 'cccccccccccc', 'cbbbbbbbbbbc', 'cbttttbbAAbc', 'cbbbbbbbAAbc', 'cbttttbbbbbc', 'cbbbbbbbbbbc', 'cbttttttttbc', 'cccccccccccc', '............'],
+  candado: ['....AAAA....', '...A....A...', '..A......A..', '..A......A..', '.ssssssssss.', '.saaaaaaaas.', '.saaassaaas.', '.saaassaaas.', '.saaaasaaas.', '.saaaaaaaas.', '.ssssssssss.', '............'],
   ajustes: ['.cc..cc..cc.', '.cc..cc..cc.', '.cc.bbbb.cc.', '.cc.tttt.cc.', '.cc..cc..cc.', '.cc..cc.bbbb', 'bbbb.cc.tttt', 'tttt.cc..cc.', '.cc..cc..cc.', '.cc..cc..cc.', '.cc..cc..cc.', '............']
 };
 $$('[data-ico]').forEach((s) => {
@@ -390,6 +392,7 @@ function renderServidor() {
   l.hidden = !c.servidor && !c.mantenimiento;
   l.className = 'letrero' + (c.mantenimiento ? ' mal' : s ? (s.activo ? ' on' : ' mal') : '');
   poner('#letreroTxt', c.mantenimiento ? 'En mantenimiento' : !s ? 'Comprobando el servidor' : s.activo ? s.jugadores + ' de ' + s.maximo + ' jugando ahora' : 'Servidor cerrado');
+  $('#navAdmin').hidden = !E.admin;
   $('#navServidor').hidden = !(c.servidor || c.normas); $('#navDiscord').hidden = !c.discord; $('#navWeb').hidden = !c.web;
   if ($('#navServidor').hidden && $('#zona').dataset.sec === 'servidor') irA('modpack');
   $('#bloqueEstado').hidden = !c.servidor; $('#bloqueNormas').hidden = !c.normas;
@@ -558,6 +561,11 @@ alPulsar('#abrirCapturas', 'carpeta', { que: 'capturas' }); alPulsar('#abrirCapt
 alPulsar('#abrirCuentas', 'freesm', {});
 alPulsar('#navDiscord', 'enlace', { que: 'discord' });
 alPulsar('#navWeb', 'enlace', { que: 'web' });
+$('#navAdmin').addEventListener('click', async () => {
+  $('#navAdmin').disabled = true;
+  try { location.href = (await api('admin', {})).url; }
+  catch (e) { $('#navAdmin').disabled = false; irA('ajustes'); $('#errAjustes').textContent = e.message; }
+});
 async function reparar() { try { E = await api('reparar', {}); irA('modpack'); elegirHoja('jugar'); render(); refrescar(); } catch (e) { $('#errAjustes').textContent = e.message; } }
 $('#reparar').addEventListener('click', reparar); $('#reparar2').addEventListener('click', reparar);
 async function informe(ev) {
