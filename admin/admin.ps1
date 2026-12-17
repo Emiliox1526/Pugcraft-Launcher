@@ -72,6 +72,8 @@ function Read-Peticion {
         if ($p.mensaje) { $script:Mensaje = [string]$p.mensaje }
         if ($p.version) { $script:Version = [string]$p.version }
         if ($p.restaurar) { $script:Restaurar = [string]$p.restaurar }
+        # se usa una sola vez: una peticion vieja no debe repetirse en la siguiente publicacion
+        Remove-Item -LiteralPath (Join-Path $Estado 'peticion.json') -Force -ErrorAction SilentlyContinue
     }
 }
 

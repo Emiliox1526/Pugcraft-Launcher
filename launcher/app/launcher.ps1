@@ -69,6 +69,32 @@ function Start-Descarga([string]$ruta) {
     $wc.DownloadStringTaskAsync([uri]("$Servidor/$ruta" + '?_=' + [DateTime]::UtcNow.Ticks))
 }
 
+# Servidor de prueba del administrador (modo local, 127.0.0.1): si el launcher lo usa y esta apagado,
+# lo enciende el mismo, asi lo que se publica en el panel llega al launcher sin abrir el panel antes.
+$script:PuertoLocal = 0
+if ($Servidor -match '^http://127\.0\.0\.1:(\d+)(/|$)') { $script:PuertoLocal = [int]$Matches[1] }
+$script:EncendidoT0 = [datetime]::MinValue
+
+function Test-PuertoLocal([int]$p) {
+    $c = New-Object System.Net.Sockets.TcpClient
+    try { $ar = $c.BeginConnect('127.0.0.1', $p, $null, $null); return ($ar.AsyncWaitHandle.WaitOne(300) -and $c.Connected) }
+    catch { return $false } finally { try { $c.Close() } catch { } }
+}
+
+function Start-ServidorPrueba {
+    if ($script:PuertoLocal -le 0 -or ((Get-Date) - $script:EncendidoT0).TotalSeconds -lt 20) { return }
+    $script:EncendidoT0 = Get-Date
+    $dir = Get-AdminRuta
+    if (-not $dir -or (Test-PuertoLocal $script:PuertoLocal)) { return }
+    $opc = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden'
+    try {
+        $p = Start-Process -FilePath $PSExe -ArgumentList "$opc -File `"$(Join-Path $dir 'admin.ps1')`" servir -Puerto $($script:PuertoLocal)" -WindowStyle Hidden -PassThru
+        # el panel lo reconoce como suyo y puede apagarlo
+        [System.IO.File]::WriteAllText((Join-Path $dir 'estado\serve.pid'), [string]$p.Id, (New-Object System.Text.UTF8Encoding $false))
+        for ($i = 0; $i -lt 20 -and -not (Test-PuertoLocal $script:PuertoLocal); $i++) { Start-Sleep -Milliseconds 250 }
+    } catch { }
+}
+
 function Update-Remoto {
     foreach ($k in @('pack', 'log', 'com')) {
         $t = $script:Tareas[$k]
@@ -91,7 +117,9 @@ function Update-Remoto {
         }
     }
     $libre = (-not $script:Tareas.pack) -and (-not $script:Tareas.log) -and (-not $script:Tareas.com)
-    $cada = if ($script:ServidorOk -eq $false) { 15 } else { 60 }
+    # con el servidor de prueba en este PC se mira cada pocos segundos: asi se ve al momento lo que publicas
+    $cada = if ($script:PuertoLocal -gt 0) { 4 } elseif ($script:ServidorOk -eq $false) { 15 } else { 60 }
+    if ($libre -and $script:ServidorOk -eq $false) { Start-ServidorPrueba }
     if ($libre -and (((Get-Date) - $script:RemotoT0).TotalSeconds -gt $cada)) {
         $script:RemotoT0 = Get-Date
         try { $script:Tareas.pack = Start-Descarga 'pack.toml'; $script:Tareas.log = Start-Descarga 'changelog.txt'; $script:Tareas.com = Start-Descarga 'comunidad.json' }
@@ -229,11 +257,16 @@ function Get-EstadoUi {
 # ------------------------------------------------------------------ area de administrador
 # Solo aparece en el PC del administrador: el panel deja su carpeta en %LOCALAPPDATA%\Pugcraft\admin.json.
 # El launcher no comprueba la contrasena: la pide el propio panel, que es quien guarda su huella.
-function Get-AdminDir {
-    if ($Prueba -or -not $DatosPropios -or -not $env:LOCALAPPDATA) { return $null }
+function Get-AdminRuta {
+    if (-not $env:LOCALAPPDATA) { return $null }
     $a = Read-JsonSafe (Join-Path $env:LOCALAPPDATA 'Pugcraft\admin.json')
     if ($a -and $a.ruta -and (Test-Path -LiteralPath (Join-Path ([string]$a.ruta) 'panel.ps1'))) { return [string]$a.ruta }
     $null
+}
+
+function Get-AdminDir {
+    if ($Prueba -or -not $DatosPropios) { return $null }
+    Get-AdminRuta
 }
 
 function Open-Admin {
@@ -376,6 +409,7 @@ function Initialize-Acceso {
 }
 
 Initialize-Acceso
+if ($script:PuertoLocal -gt 0) { Start-ServidorPrueba }
 $token = New-PugToken
 $srv = New-PugListener $PuertoBase
 $url = "http://127.0.0.1:$($srv.Port)/"

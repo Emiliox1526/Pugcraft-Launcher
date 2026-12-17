@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.5.1
+
+**Modo de prueba (servidor en tu PC)**
+
+- El launcher enciende solo el servidor de prueba si está apagado, sin abrir antes el panel.
+- Con el servidor de prueba, el launcher mira los cambios cada pocos segundos: lo que publicas en el panel (versión, novedades, anuncio) aparece al momento.
+- Arreglado: una vuelta atrás hecha desde el panel podía repetirse en la siguiente publicación hecha desde la consola.
+
 ## 1.5.0
 
 **Administrador**
