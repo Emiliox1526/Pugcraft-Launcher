@@ -188,24 +188,30 @@ function Set-IniKeys([string]$path, $pares) {
 # Ventanas del motor del juego (Freesm): descargas, consola. Se esconden; el avance se ve en Pugcraft.
 function Hide-VentanasDe([int]$procId) {
     if (-not $IsWin) { return }
-    if (-not ('PugVentanas' -as [type])) {
+    if (-not ('PugVentanas2' -as [type])) {
         Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices;
-public static class PugVentanas {
+public static class PugVentanas2 {
     delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
-    public static int Ocultar(uint pid) {
-        int n = 0;
-        EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { ShowWindow(h, 0); n++; } return true; }, IntPtr.Zero);
-        return n;
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+    public static string Ocultar(uint pid) {
+        var t = new System.Collections.Generic.List<string>();
+        EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { var s = new System.Text.StringBuilder(512); GetWindowText(h, s, 512); t.Add(s.ToString()); ShowWindow(h, 0); } return true; }, IntPtr.Zero);
+        return string.Join("\n", t.ToArray());
     }
 }
 '@
     }
-    try { [void][PugVentanas]::Ocultar([uint32]$procId) } catch { }
+    $t = ''
+    try { $t = [PugVentanas2]::Ocultar([uint32]$procId) } catch { }
+    # un aviso o error de Freesm: escondido nadie lo contestaria, asi que se corta y se dice aqui
+    foreach ($x in ($t -split "`n")) {
+        if ($x -match '(?i)error|fail|warning|memory|could not|unable|crash') { $script:AvisoFreesm = $x.Trim() }
+    }
 }
 
 # Por que se cerro Minecraft, en palabras del jugador, mirando el final de su registro.
@@ -225,6 +231,12 @@ function Watch-Juego($f) {
     $t0 = Get-Date
     while (-not $f.HasExited -and -not $juego) {
         Hide-VentanasDe $f.Id
+        if ($script:AvisoFreesm) {
+            try { $f.Kill() } catch { }
+            Write-Log "Freesm se paró en un aviso: $($script:AvisoFreesm)"
+            if ($script:AvisoFreesm -match '(?i)memory') { throw 'No hay memoria libre suficiente para abrir el juego. Cierra otros programas o baja la memoria del juego en Ajustes.' }
+            throw "El motor del juego se detuvo con un aviso: $($script:AvisoFreesm). Pulsa Crear informe y envíaselo al administrador."
+        }
         if (((Get-Date) - $t0).TotalSeconds -ge 3) {
             $j = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($f.Id)" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^javaw?\.exe$' -and $_.CommandLine -notmatch 'packwiz' })
             if ($j.Count) { $juego = Get-Process -Id $j[0].ProcessId -ErrorAction SilentlyContinue; if ($juego) { $null = $juego.Handle } }
@@ -303,6 +315,8 @@ function Initialize-Freesm {
         FlameKeyShouldBeFetchedOnStartup = 'false'; QuitAfterGameStop = 'true'
         # nada de consola: lo que pasa se ve en Pugcraft
         ShowConsole = 'false'; AutoCloseConsole = 'true'; ShowConsoleOnError = 'false'
+        # sin preguntas que nadie veria (las ventanas de Freesm estan escondidas)
+        LowMemWarning = 'false'
     })
     Set-IniKeys (Join-Path $FreesmDir 'prismlauncher_update.cfg') ([ordered]@{ auto_check = 'false' })
 }
@@ -320,6 +334,7 @@ function Initialize-Instancia($remoto) {
         OverrideJavaLocation = 'true'; JavaPath = $javaw.Replace('\', '/'); AutomaticJava = 'false'; IgnoreJavaCompatibility = 'true'
         OverrideMiscellaneous = 'true'; QuitAfterGameStop = 'true'
         OverrideConsole = 'true'; ShowConsole = 'false'; AutoCloseConsole = 'true'; ShowConsoleOnError = 'false'
+        LowMemWarning = 'false'
     })
     $mmc = Join-Path $InstDir 'mmc-pack.json'
     if (-not (Test-Path -LiteralPath $mmc)) {

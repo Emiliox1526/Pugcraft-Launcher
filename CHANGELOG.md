@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.6.1
+
+**Jugadores**
+
+- Arreglado: con poca memoria libre, el juego se quedaba en "Abriendo Minecraft" porque el motor del juego esperaba una respuesta a un aviso escondido. Ya no pregunta, y si el motor se para en cualquier aviso, Pugcraft lo dice en vez de quedarse esperando.
+
 ## 1.6.0
 
 **Servidor de Minecraft**
