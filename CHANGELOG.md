@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.6.5
+
+**Servidor de Minecraft**
+
+- El servidor ya no carga los mods que no le sirven: los que en Modrinth están marcados como solo para el jugador (gráficos, menús, sonidos, interfaz). Con el modpack actual pasa de 307 a 234 mods. Los jugadores los siguen teniendo en su juego. Para cargarlos todos, `"todosLosMods": true` en `servidor.json`.
+
 ## 1.6.4
 
 **Servidor de Minecraft**

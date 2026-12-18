@@ -76,8 +76,46 @@ function Get-InfoMod([string]$jar) {
     $r
 }
 
+# Mods que segun su pagina de Modrinth no hacen nada en un servidor (solo graficos, menus, sonidos...):
+# no se cargan en el servidor. Se pregunta una vez por archivo y se guarda en modrinth-lados.json.
+$script:SinUso = @{}
+function Update-SinUso {
+    $script:SinUso = @{}
+    $cfg = Read-Json (Join-Path $Raiz 'servidor.json')
+    if ($cfg -and $cfg.todosLosMods) { return }
+    $cachePath = Join-Path $Raiz 'modrinth-lados.json'
+    $cache = @{}
+    $c = Read-Json $cachePath
+    if ($c) { foreach ($pr in $c.PSObject.Properties) { $cache[$pr.Name] = [string]$pr.Value } }
+    $jars = @(Get-ChildItem -LiteralPath $Mods, $Apartados -Filter '*.jar' -File -ErrorAction SilentlyContinue)
+    $porHash = @{}
+    foreach ($j in $jars) { $porHash[(Get-FileHash -LiteralPath $j.FullName -Algorithm SHA1).Hash.ToLowerInvariant()] = $j.Name }
+    $faltan = @($porHash.Keys | Where-Object { -not $cache.ContainsKey($_) })
+    if ($faltan.Count) {
+        try {
+            $h = @{ 'User-Agent' = 'pugcraft-launcher' }
+            $body = @{ hashes = $faltan; algorithm = 'sha1' } | ConvertTo-Json
+            $vers = Invoke-RestMethod -Method Post -Uri 'https://api.modrinth.com/v2/version_files' -Body $body -ContentType 'application/json' -Headers $h -TimeoutSec 30
+            $proy = @{}
+            foreach ($pr in $vers.PSObject.Properties) { $proy[$pr.Name] = $pr.Value.project_id }
+            $ids = @($proy.Values | Select-Object -Unique)
+            $lado = @{}
+            for ($i = 0; $i -lt $ids.Count; $i += 100) {
+                $parte = $ids[$i..([math]::Min($i + 99, $ids.Count - 1))]
+                $u = 'https://api.modrinth.com/v2/projects?ids=' + [uri]::EscapeDataString((ConvertTo-Json @($parte) -Compress))
+                foreach ($x in (Invoke-RestMethod -Uri $u -Headers $h -TimeoutSec 30)) { $lado[$x.id] = $x.server_side }
+            }
+            # lo que Modrinth no conoce se guarda como desconocido y se queda en el servidor
+            foreach ($k in $faltan) { $cache[$k] = if ($proy.ContainsKey($k) -and $lado.ContainsKey($proy[$k])) { [string]$lado[$proy[$k]] } else { 'desconocido' } }
+            Save-Json $cachePath $cache
+        } catch { Say "No se pudo preguntar a Modrinth qué mods sirven en el servidor ($($_.Exception.Message)); se dejan todos." 'Yellow' }
+    }
+    foreach ($k in $porHash.Keys) { if ($cache[$k] -eq 'unsupported') { $script:SinUso[$porHash[$k].ToLowerInvariant()] = $true } }
+}
+
 function Test-SoloCliente([string]$jar, $lista) {
     $nombre = [System.IO.Path]::GetFileName($jar).ToLowerInvariant()
+    if ($script:SinUso.ContainsKey($nombre)) { return $true }
     $i = Get-InfoMod $jar
     foreach ($x in $lista) { if (($i.id -and $i.id -eq $x) -or $nombre.StartsWith($x)) { return $true } }
     $false
@@ -142,6 +180,7 @@ function Sync-Pack {
             Say "Fuera del servidor (no está en el modpack): $($jar.Name)" 'Yellow'
         }
     }
+    Update-SinUso
     # los apartados que ya no estan en la lista vuelven (todo igual que en el juego, salvo lo que lo tumba)
     foreach ($jar in @(Get-ChildItem -LiteralPath $Apartados -Filter '*.jar' -File -ErrorAction SilentlyContinue)) {
         if ($enPack.ContainsKey($jar.Name) -and -not (Test-SoloCliente $jar.FullName $lista)) { Move-Item -LiteralPath $jar.FullName -Destination (Join-Path $Mods $jar.Name) -Force }

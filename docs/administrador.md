@@ -89,6 +89,7 @@ La carpeta `servidor` tiene lo necesario para que el servidor siga siempre al mo
 - Cada vez que se abre, copia del modpack publicado los mods, `config` y `defaultconfigs` nuevos. Lo que ya no está en el modpack se quita.
 - Mientras está abierto, mira cada minuto si publicaste otra versión. Si es así, avisa en el chat, espera un minuto, se cierra y vuelve a abrirse ya actualizado.
 - Los mods que solo funcionan en el juego del jugador van a `mods-solo-cliente`. La lista está en `solo-cliente.txt` (un modId por línea). Si un mod nuevo hace fallar el arranque por ser de jugador, se añade solo a la lista y se vuelve a intentar.
+- Los mods que según su página de Modrinth no sirven en un servidor (gráficos, menús, sonidos, interfaz) tampoco se cargan en él: van a `mods-solo-cliente`. Para cargarlos todos igualmente, pon `"todosLosMods": true` en `servidor.json`.
 - Si cambias a mano un archivo de configuración del servidor, se respeta hasta que el modpack traiga otra versión de ese mismo archivo.
 - Para avisar y cerrarse usa la consola remota de Minecraft (rcon), con una clave aleatoria en `server.properties`. En un VPS, no abras el puerto 25575 en el cortafuegos.
 - Para apagarlo, escribe `stop` en su ventana.
