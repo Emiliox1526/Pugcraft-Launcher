@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.5.5
+
+**Jugadores**
+
+- Abrir Pugcraft cuando ya está abierto muestra su ventana, en vez de no hacer nada.
+- Si un Pugcraft anterior se quedó colgado sin ventana, se cierra solo y se abre uno nuevo.
+
 ## 1.5.4
 
 **Jugadores**

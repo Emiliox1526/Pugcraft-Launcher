@@ -423,21 +423,26 @@ $token = New-PugToken
 $srv = New-PugListener $PuertoBase
 $url = "http://127.0.0.1:$($srv.Port)/"
 if ($SinVentana) { Write-Host "URL=$url TOKEN=$token" }
+# para que abrir Pugcraft otra vez muestre esta ventana en vez de no hacer nada
+$AbiertoPath = Join-Path $Datos 'abierto.json'
+if ($DatosPropios -and -not $SinVentana) { try { Write-JsonAtomic $AbiertoPath @{ pid = $PID; url = $url } } catch { } }
 $ventana = $null; $inicio = Get-Date
 if (-not $SinVentana) { $ventana = Open-Ventana $url 1200 780 (Join-Path $Datos 'ventana') }
 
 $tick = {
     if ($SinVentana) { return }
     $seg = ((Get-Date) - $inicio).TotalSeconds
-    $ventanaViva = ($ventana -and -not $ventana.HasExited)
-    if ($ventana -and $ventana.HasExited -and $seg -gt 8) { $script:PugStop = $true; return }
-    if (-not $ventanaViva -and ((Get-Date) - $script:Latido).TotalSeconds -gt 60 -and $seg -gt 60) { $script:PugStop = $true }
+    $sinLatido = ((Get-Date) - $script:Latido).TotalSeconds
+    # la ventana avisa cada pocos segundos (algo menos si esta minimizada); sin avisos, ya no hay ventana
+    if ($ventana -and $ventana.HasExited -and $seg -gt 8 -and $sinLatido -gt 15) { $script:PugStop = $true; return }
+    if ($seg -gt 60 -and $sinLatido -gt 150) { $script:PugStop = $true }
 }
 
 try {
     Start-PugLoop -Srv $srv -UiDir (Join-Path $App 'ui') -Api $Api -Token $token -OnTick $tick
 } finally {
     try { $srv.Listener.Stop() } catch { }
+    try { $a = Read-JsonSafe $AbiertoPath; if ($a -and [int]$a.pid -eq $PID) { Remove-Item -LiteralPath $AbiertoPath -Force } } catch { }
     $t = Read-JsonSafe $TrabajoPath
     if ($t -and $t.fase -eq 'preparando' -and $t.pid -ne $PID -and (Test-Vivo $t.pid)) {
         # cerrar la ventana a mitad de una descarga la cancela

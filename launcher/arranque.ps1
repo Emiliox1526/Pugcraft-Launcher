@@ -101,7 +101,27 @@ if (-not $SoloActualizar -and -not (Test-Path -LiteralPath (Join-Path $Raiz 'ser
 $mutex = New-Object System.Threading.Mutex($false, 'Local\PugcraftLauncher')
 $tengo = $false
 try { $tengo = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
-if (-not $tengo) { exit 0 }
+if (-not $tengo) {
+    # Pugcraft ya esta abierto: se muestra su ventana. Si no responde, se cierra y se abre de nuevo.
+    $datos = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Pugcraft' } else { $Raiz }
+    $a = $null; try { $a = Get-Content -LiteralPath (Join-Path $datos 'abierto.json') -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
+    $responde = $false
+    if ($a -and $a.url) { try { [void](Get-Bytes ([string]$a.url) 3000); $responde = $true } catch { } }
+    if ($responde) {
+        . (Join-Path $App 'servidor.ps1')
+        [void](Open-Ventana ([string]$a.url) 1200 780 (Join-Path $datos 'ventana'))
+        exit 0
+    }
+    $viejo = $null
+    if ($a -and $a.pid) { $viejo = Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$a.pid)" -ErrorAction SilentlyContinue }
+    if (-not $viejo) {
+        $viejo = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like "*$(Join-Path $Raiz 'arranque.ps1')*" } | Select-Object -First 1
+    }
+    if ($viejo -and $viejo.CommandLine -match 'arranque\.ps1|launcher\.ps1') { Stop-Process -Id $viejo.ProcessId -Force -ErrorAction SilentlyContinue }
+    try { $tengo = $mutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
+    if (-not $tengo) { Show-Error 'Pugcraft ya está abierto, pero no responde. Reinicia el PC y vuelve a abrirlo.'; exit 1 }
+}
 try {
     $sj = Join-Path $Raiz 'servidor.json'
     # en el PC del administrador manda la direccion del panel registrado, aunque ya hubiera otra guardada
