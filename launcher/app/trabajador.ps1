@@ -184,6 +184,77 @@ function Set-IniKeys([string]$path, $pares) {
     [System.IO.File]::WriteAllText($path, (($lineas -join $nl) + $nl), $Utf8)
 }
 
+# Ventanas del motor del juego (Freesm): descargas, consola. Se esconden; el avance se ve en Pugcraft.
+function Hide-VentanasDe([int]$procId) {
+    if (-not $IsWin) { return }
+    if (-not ('PugVentanas' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class PugVentanas {
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+    public static int Ocultar(uint pid) {
+        int n = 0;
+        EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { ShowWindow(h, 0); n++; } return true; }, IntPtr.Zero);
+        return n;
+    }
+}
+'@
+    }
+    try { [void][PugVentanas]::Ocultar([uint32]$procId) } catch { }
+}
+
+# Por que se cerro Minecraft, en palabras del jugador, mirando el final de su registro.
+function Get-MotivoCierre {
+    $log = Join-Path $Mc 'logs\latest.log'
+    $txt = ''
+    try { $txt = (Get-Content -LiteralPath $log -Tail 400 -Encoding UTF8 -ErrorAction Stop) -join "`n" } catch { }
+    if ($txt -match 'zip END header not found|Unrecognized archive|ZipException|invalid (LOC|CEN) header') { return 'Un archivo del modpack está dañado. Pulsa Reparar para descargarlo de nuevo.' }
+    if ($txt -match 'OutOfMemoryError') { return 'Minecraft se quedó sin memoria. Sube la memoria en Ajustes y vuelve a jugar.' }
+    if ($txt -match 'Missing or unsupported mandatory dependencies|requires .* or above') { return 'Falta un mod que otro necesita, o tiene la versión equivocada. Avisa al administrador.' }
+    'Minecraft se cerró por un error. Pulsa Crear informe y envíaselo al administrador.'
+}
+
+# Se queda acompanando al juego: esconde las ventanas de Freesm y, si Minecraft se cierra con error, lo dice aqui.
+function Watch-Juego($f) {
+    $juego = $null
+    $t0 = Get-Date
+    while (-not $f.HasExited -and -not $juego) {
+        Hide-VentanasDe $f.Id
+        if (((Get-Date) - $t0).TotalSeconds -ge 3) {
+            $j = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($f.Id)" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^javaw?\.exe$' -and $_.CommandLine -notmatch 'packwiz' })
+            if ($j.Count) { $juego = Get-Process -Id $j[0].ProcessId -ErrorAction SilentlyContinue; if ($juego) { $null = $juego.Handle } }
+        }
+        # con sus ventanas escondidas, un aviso de Freesm podria dejarlo esperando para siempre
+        if (((Get-Date) - $t0).TotalMinutes -ge 30) { try { $f.Kill() } catch { }; throw 'El juego tardó demasiado en abrirse. Revisa tu internet y pulsa Reparar.' }
+        Start-Sleep -Milliseconds 250
+    }
+    if (-not $juego) {
+        if ($f.HasExited) { throw 'El juego no llegó a abrirse. Pulsa Reparar y vuelve a intentarlo.' }
+        return
+    }
+    Write-Log "Minecraft abierto (pid $($juego.Id))"
+    Set-Estado 'jugando' 'Minecraft está abierto' 100 'Puedes cerrar esta ventana; el juego sigue abierto.'
+    $inicio = Get-Date
+    while (-not $juego.HasExited) { Hide-VentanasDe $f.Id; Start-Sleep -Milliseconds 500 }
+    $codigo = $null; try { $codigo = $juego.ExitCode } catch { }
+    $min = [math]::Round(((Get-Date) - $inicio).TotalMinutes, 1)
+    Write-Log "Minecraft se cerró (código $codigo, $min min)"
+    # Freesm se cierra solo cuando acaba el juego; si se queda con alguna ventana escondida, se cierra aqui.
+    for ($i = 0; $i -lt 20 -and -not $f.HasExited; $i++) { Hide-VentanasDe $f.Id; Start-Sleep -Milliseconds 250 }
+    if (-not $f.HasExited) { try { $f.Kill() } catch { } }
+    if ($codigo -and $codigo -ne 0) {
+        $m = Get-MotivoCierre
+        Write-Log "ERROR: $m"
+        Set-Estado 'error' 'Minecraft se cerró' 0 '' $m
+        exit 1
+    }
+    Set-Estado 'inactivo' '' 0
+}
+
 function Initialize-Freesm {
     $p = Join-Path $FreesmDir 'portable.txt'
     if (-not (Test-Path -LiteralPath $p)) { [System.IO.File]::WriteAllText($p, '', $Utf8) }
@@ -192,6 +263,8 @@ function Initialize-Freesm {
         ConfigVersion = '1.3'; Language = 'en_US'; IgnoreJavaWizard = 'true'; AutomaticJavaDownload = 'false'
         AutomaticJavaSwitch = 'false'; IgnoreJavaCompatibility = 'true'; InstanceDir = 'instances'; JavaDir = 'java'
         FlameKeyShouldBeFetchedOnStartup = 'false'; QuitAfterGameStop = 'true'
+        # nada de consola: lo que pasa se ve en Pugcraft
+        ShowConsole = 'false'; AutoCloseConsole = 'true'; ShowConsoleOnError = 'false'
     })
     Set-IniKeys (Join-Path $FreesmDir 'prismlauncher_update.cfg') ([ordered]@{ auto_check = 'false' })
 }
@@ -208,6 +281,7 @@ function Initialize-Instancia($remoto) {
         OverrideJavaArgs = 'true'; JvmArgs = '-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=30 -XX:G1ReservePercent=20'
         OverrideJavaLocation = 'true'; JavaPath = $javaw.Replace('\', '/'); AutomaticJava = 'false'; IgnoreJavaCompatibility = 'true'
         OverrideMiscellaneous = 'true'; QuitAfterGameStop = 'true'
+        OverrideConsole = 'true'; ShowConsole = 'false'; AutoCloseConsole = 'true'; ShowConsoleOnError = 'false'
     })
     $mmc = Join-Path $InstDir 'mmc-pack.json'
     if (-not (Test-Path -LiteralPath $mmc)) {
@@ -390,8 +464,7 @@ try {
     if ($Entrar -and (Test-DirJuego $Entrar)) { $argLine += " -s `"$Entrar`"" }
     $f = Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory $FreesmDir -PassThru
     Write-Log "Freesm lanzado (pid $($f.Id))"
-    Start-Sleep -Seconds 4
-    Set-Estado 'jugando' 'Minecraft se está abriendo' 100 'Puedes cerrar esta ventana; el juego sigue abierto.'
+    Watch-Juego $f
 } catch {
     $msg = $_.Exception.Message
     Write-Log "ERROR: $msg`r`n$($_.ScriptStackTrace)"

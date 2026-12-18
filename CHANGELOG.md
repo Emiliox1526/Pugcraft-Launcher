@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.5.4
+
+**Jugadores**
+
+- Ya no aparecen la consola ni las ventanas de descarga del motor del juego: todo se ve en Pugcraft.
+- Si Minecraft se cierra por un error, Pugcraft lo avisa y dice qué hacer (por ejemplo, Reparar si un archivo está dañado, o subir la memoria).
+
 ## 1.5.3
 
 **Administrador**
