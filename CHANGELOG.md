@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.6.4
+
+**Servidor de Minecraft**
+
+- Si el servidor se cae o se congela estando en marcha, se vuelve a abrir solo a los 10 segundos y dice dónde está el informe del fallo. Si se cae 4 veces en 30 minutos se deja apagado para que lo revises.
+
 ## 1.6.3
 
 **Servidor de Minecraft**

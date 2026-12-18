@@ -263,6 +263,7 @@ function Test-Listo { $log = Join-Path $Raiz 'logs\latest.log'; (Test-Path -Lite
 # ---------------------------------------------------------------- principal
 $version = ''
 $intentos = 0
+$caidas = @()
 while ($true) {
     try { $version = Sync-Pack } catch { Say "No se pudo actualizar desde el modpack: $($_.Exception.Message). Se abre con lo que ya hay." 'Yellow' }
     if ($SoloActualizar) { return }
@@ -303,6 +304,16 @@ while ($true) {
             continue
         }
         Say 'El servidor no llegó a arrancar. Mira la carpeta logs (o crash-reports).' 'Red'
+        break
+    }
+    # se cayo estando en marcha (crash o congelado): se vuelve a abrir solo, salvo que caiga sin parar
+    $informe = @(Get-ChildItem -LiteralPath (Join-Path $Raiz 'crash-reports') -Filter '*.txt' -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $t0 })
+    if ($informe.Count -or $p.ExitCode -ne 0) {
+        $caidas = @($caidas | Where-Object { ((Get-Date) - $_).TotalMinutes -lt 30 }) + (Get-Date)
+        $donde = if ($informe.Count) { " Informe: crash-reports\$($informe[-1].Name)" } else { '' }
+        if ($caidas.Count -ge 4) { Say "El servidor se ha caído 4 veces en 30 minutos; se deja apagado para que lo revises.$donde" 'Red'; break }
+        Say "El servidor se cayó. Se vuelve a abrir en 10 segundos.$donde" 'Yellow'
+        Start-Sleep -Seconds 10; continue
     }
     break
 }
