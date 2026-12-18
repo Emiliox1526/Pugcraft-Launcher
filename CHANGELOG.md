@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.6.2
+
+**Servidor de Minecraft**
+
+- Arreglado: un mod que estaba en el servidor pero no en el modpack (por ejemplo, uno que desactivaste) no dejaba entrar a los jugadores ("Incompatible client"). Ahora el servidor tiene exactamente los mods del modpack; los demás se guardan en `mods-fuera-del-modpack`.
+
 ## 1.6.1
 
 **Jugadores**

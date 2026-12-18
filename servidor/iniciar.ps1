@@ -129,12 +129,26 @@ function Sync-Pack {
             if ($p -and (Test-Path -LiteralPath $p)) { Remove-Item -LiteralPath $p -Force; $quitados++ }
         }
     }
+    # mods que no estan en el modpack (de antes o puestos a mano): el juego de los jugadores no los tiene,
+    # asi que no dejarian entrar a nadie. Se guardan aparte, no se borran.
+    $enPack = @{}
+    foreach ($f in $remoto.Keys) { if ($f.StartsWith('mods/')) { $enPack[[System.IO.Path]::GetFileName($f)] = $true } }
+    $nFuera = 0
+    if ($enPack.Count) {
+        $fuera = Join-Path $Raiz 'mods-fuera-del-modpack'
+        foreach ($jar in @(Get-ChildItem -LiteralPath $Mods -Filter '*.jar' -File -ErrorAction SilentlyContinue)) {
+            if ($enPack.ContainsKey($jar.Name)) { continue }
+            New-Item -ItemType Directory -Force -Path $fuera | Out-Null
+            Move-Item -LiteralPath $jar.FullName -Destination (Join-Path $fuera $jar.Name) -Force; $nFuera++
+            Say "Fuera del servidor (no está en el modpack): $($jar.Name)" 'Yellow'
+        }
+    }
     # los mods del jugador, fuera de la carpeta del servidor
     foreach ($jar in @(Get-ChildItem -LiteralPath $Mods -Filter '*.jar' -File -ErrorAction SilentlyContinue)) {
         if (Test-SoloCliente $jar.FullName $lista) { Move-Item -LiteralPath $jar.FullName -Destination (Join-Path $Apartados $jar.Name) -Force; $nApart++ }
     }
     Save-Json $EstadoPath ([ordered]@{ version = $version; minecraft = $mc; neoforge = $neo; archivos = $remoto })
-    $det = @(); if ($nuevos) { $det += "$nuevos archivos nuevos" }; if ($quitados) { $det += "$quitados quitados" }; if ($nApart) { $det += "$nApart mods de jugador apartados" }
+    $det = @(); if ($nuevos) { $det += "$nuevos archivos nuevos" }; if ($quitados) { $det += "$quitados quitados" }; if ($nApart) { $det += "$nApart mods de jugador apartados" }; if ($nFuera) { $det += "$nFuera mods que no son del modpack apartados" }
     Say ("Modpack {0}{1}" -f $version, $(if ($det) { ': ' + ($det -join ', ') } else { ', ya estaba al día' })) 'Green'
     $version
 }
