@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.6.3
+
+**Servidor de Minecraft**
+
+- El servidor lleva los mismos mods que el juego de los jugadores. Solo se apartan los que de verdad no lo dejan arrancar (con el modpack actual, 15 de 322, como Sodium, Controlify o Continuity); el servidor los detecta solo al arrancar y los anota en `solo-cliente.txt`. Los que antes se apartaban de más vuelven solos al servidor.
+
 ## 1.6.2
 
 **Servidor de Minecraft**

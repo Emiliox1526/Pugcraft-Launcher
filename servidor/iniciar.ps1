@@ -79,7 +79,6 @@ function Get-InfoMod([string]$jar) {
 function Test-SoloCliente([string]$jar, $lista) {
     $nombre = [System.IO.Path]::GetFileName($jar).ToLowerInvariant()
     $i = Get-InfoMod $jar
-    if ($i.cliente) { return $true }
     foreach ($x in $lista) { if (($i.id -and $i.id -eq $x) -or $nombre.StartsWith($x)) { return $true } }
     $false
 }
@@ -143,7 +142,11 @@ function Sync-Pack {
             Say "Fuera del servidor (no está en el modpack): $($jar.Name)" 'Yellow'
         }
     }
-    # los mods del jugador, fuera de la carpeta del servidor
+    # los apartados que ya no estan en la lista vuelven (todo igual que en el juego, salvo lo que lo tumba)
+    foreach ($jar in @(Get-ChildItem -LiteralPath $Apartados -Filter '*.jar' -File -ErrorAction SilentlyContinue)) {
+        if ($enPack.ContainsKey($jar.Name) -and -not (Test-SoloCliente $jar.FullName $lista)) { Move-Item -LiteralPath $jar.FullName -Destination (Join-Path $Mods $jar.Name) -Force }
+    }
+    # los mods que no dejan arrancar el servidor, fuera de su carpeta
     foreach ($jar in @(Get-ChildItem -LiteralPath $Mods -Filter '*.jar' -File -ErrorAction SilentlyContinue)) {
         if (Test-SoloCliente $jar.FullName $lista) { Move-Item -LiteralPath $jar.FullName -Destination (Join-Path $Apartados $jar.Name) -Force; $nApart++ }
     }
@@ -205,8 +208,34 @@ function Send-Rcon([string]$cmd) {
 }
 
 # ---------------------------------------------------------------- arranque que no se deja tumbar por un mod de jugador
+function Find-JarDeMod([string]$id) {
+    foreach ($jar in @(Get-ChildItem -LiteralPath $Mods -Filter '*.jar' -File)) { if ((Get-InfoMod $jar.FullName).id -eq $id.ToLowerInvariant()) { return $jar } }
+    $null
+}
+
 function Get-ModsQueFallan([datetime]$desde) {
     $ids = @()
+    $textos = @()
+    foreach ($f in 'logs\latest.log', 'logs\errores-consola.txt') { $p = Join-Path $Raiz $f; if ((Test-Path -LiteralPath $p) -and (Get-Item -LiteralPath $p).LastWriteTime -ge $desde) { $textos += [System.IO.File]::ReadAllText($p) } }
+    foreach ($t in $textos) {
+        $l = $t -split "`r?`n"
+        for ($i = 0; $i -lt $l.Count; $i++) {
+            # la clase del juego que no existe en un servidor: el primer mod de la traza es el culpable
+            if ($l[$i] -match '^\s*(Caused by|java\.lang|Exception)' -and $l[$i] -match 'invalid dist DEDICATED_SERVER|ClassNotFoundException: net\.minecraft\.client|NoClassDefFoundError: (net/minecraft/client|org/lwjgl)') {
+                foreach ($x in $l[($i + 1)..([math]::Min($i + 80, $l.Count - 1))]) {
+                    if ($x -match 'at (?:TRANSFORMER|LAYER [A-Z]+)/([\w\-]+?)(?:_service)?@' -and @('minecraft', 'neoforge', 'fml_loader', 'cpw.mods.modlauncher') -notcontains $Matches[1]) { $ids += $Matches[1].ToLowerInvariant(); break }
+                }
+            }
+        }
+        $ids += [regex]::Matches($t, 'Failed to create mod instance\. ModID: ([\w\-]+)') | ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() }
+        # una libreria de juego que el servidor no tiene (p. ej. org.lwjgl.zstd): el mod que la trae
+        foreach ($m in [regex]::Matches($t, 'Module \S+ not found, required by (\S+)')) {
+            $tok = $m.Groups[1].Value.Split('.')[-1].ToLowerInvariant()
+            foreach ($jar in @(Get-ChildItem -LiteralPath $Mods -Filter '*.jar' -File)) {
+                try { $z = [System.IO.Compression.ZipFile]::OpenRead($jar.FullName); try { if ($z.Entries | Where-Object { $_.FullName -match "$tok.*\.jar$" }) { $ids += $jar.Name.ToLowerInvariant() } } finally { $z.Dispose() } } catch { }
+            }
+        }
+    }
     foreach ($cr in @(Get-ChildItem -LiteralPath (Join-Path $Raiz 'crash-reports') -Filter '*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $desde })) {
         $t = [System.IO.File]::ReadAllText($cr.FullName)
         if ($t -notmatch 'invalid dist DEDICATED_SERVER') { continue }   # solo fallos de mods de jugador
@@ -225,6 +254,7 @@ function Get-ModsQueFallan([datetime]$desde) {
             }
         }
     }
+    # se guardan como modId si el mod lo tiene, si no por el nombre del archivo
     @($ids | Select-Object -Unique)
 }
 
@@ -244,7 +274,8 @@ while ($true) {
     $rel = $argsFile.Substring($Raiz.Length + 1).Replace('\', '/')
     Say "Abriendo el servidor (modpack $version). Escribe stop para apagarlo." 'Cyan'
     $t0 = Get-Date
-    $p = Start-Process -FilePath $Java -ArgumentList "@user_jvm_args.txt @$rel nogui" -WorkingDirectory $Raiz -NoNewWindow -PassThru
+    New-Item -ItemType Directory -Force -Path (Join-Path $Raiz 'logs') | Out-Null
+    $p = Start-Process -FilePath $Java -ArgumentList "@user_jvm_args.txt @$rel nogui" -WorkingDirectory $Raiz -NoNewWindow -PassThru -RedirectStandardError (Join-Path $Raiz 'logs\errores-consola.txt')
     $motivo = ''; $mirada = Get-Date
     while (-not $p.HasExited) {
         Start-Sleep -Seconds 2
