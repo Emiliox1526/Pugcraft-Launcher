@@ -59,6 +59,7 @@ Para que entren otras personas necesitas un VPS con Ubuntu o Debian; `vps/instal
 | `admin/` | El motor que publica (`admin.ps1`) y la ventana del panel (`panel.ps1`, `panel.html`) |
 | `exe/` | Código de los dos programas (`programa.cs`) y cómo se compilan |
 | `vps/` | Instalador del servidor web |
+| `servidor/` | Servidor de Minecraft que se actualiza con cada publicación |
 | `docs/` | Guías |
 | `.github/` | Prueba completa, empaquetado y releases |
 

@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.6.0
+
+**Servidor de Minecraft**
+
+- Nueva carpeta `servidor`: el servidor se abre con `Iniciar servidor.cmd` y antes de abrirse copia del modpack publicado los mods y la configuración nuevos. La primera vez instala NeoForge solo.
+- Cuando publicas una versión, el servidor lo nota en un minuto: avisa en el chat, se reinicia y vuelve con los mods nuevos.
+- Los mods que solo sirven en el juego del jugador (Sodium, sombras, animaciones...) se dejan fuera del servidor. Si uno nuevo lo hace fallar al arrancar, se aparta solo y se vuelve a intentar.
+- Tus cambios en la configuración del servidor se respetan hasta que el modpack cambie ese mismo archivo.
+
 ## 1.5.6
 
 **Jugadores**

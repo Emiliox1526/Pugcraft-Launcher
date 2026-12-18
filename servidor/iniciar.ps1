@@ -1,0 +1,263 @@
+﻿# iniciar.ps1 - servidor de Minecraft de Pugcraft.
+# Antes de abrirlo copia del modpack publicado los mods y la configuracion nuevos (sin los que solo
+# sirven en el juego del jugador). Mientras esta abierto, mira cada minuto si publicaste otra version:
+# avisa en el chat, se cierra, se actualiza y vuelve a abrirse solo.
+# Si un mod de jugador lo hace fallar al arrancar, lo aparta (solo-cliente.txt) y vuelve a intentarlo.
+param([switch]$SoloActualizar)
+$ErrorActionPreference = 'Stop'
+$Raiz = $PSScriptRoot
+Set-Location -LiteralPath $Raiz
+[Environment]::CurrentDirectory = $Raiz
+$Utf8 = New-Object System.Text.UTF8Encoding $false
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+$Host.UI.RawUI.WindowTitle = 'Servidor de Pugcraft'
+
+$ConfPath   = Join-Path $Raiz 'servidor.json'
+$EstadoPath = Join-Path $Raiz 'sincronizado.json'
+$ListaPath  = Join-Path $Raiz 'solo-cliente.txt'
+$Mods       = Join-Path $Raiz 'mods'
+$Apartados  = Join-Path $Raiz 'mods-solo-cliente'
+$Carpetas   = @('mods/', 'config/', 'defaultconfigs/')   # lo que se copia del modpack
+
+function Say([string]$m, [string]$c = 'Gray') { Write-Host ("[{0:HH:mm:ss}] {1}" -f (Get-Date), $m) -ForegroundColor $c }
+
+function Read-Json([string]$p) { if (Test-Path -LiteralPath $p) { [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) | ConvertFrom-Json } }
+function Save-Json([string]$p, $o) { [System.IO.File]::WriteAllText($p, (ConvertTo-Json -InputObject $o -Depth 6), $Utf8) }
+
+function Get-Bytes([string]$url, [int]$ms = 20000) {
+    $rq = [System.Net.HttpWebRequest]::Create("$url$(if ($url.Contains('?')) { '&' } else { '?' })_=$([DateTime]::UtcNow.Ticks)")
+    $rq.Timeout = $ms; $rq.ReadWriteTimeout = $ms; $rq.UserAgent = 'Pugcraft-Servidor'
+    $rs = $rq.GetResponse()
+    try { $m = New-Object System.IO.MemoryStream; $rs.GetResponseStream().CopyTo($m); , $m.ToArray() } finally { $rs.Close() }
+}
+function Get-Texto([string]$url) { [System.Text.Encoding]::UTF8.GetString((Get-Bytes $url)) }
+function Get-Sha([byte[]]$b) { -join ([System.Security.Cryptography.SHA256]::Create().ComputeHash($b) | ForEach-Object { $_.ToString('x2') }) }
+function Get-ShaArchivo([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Get-Valor([string]$toml, [string]$clave) { $m = [regex]::Match($toml, "(?m)^\s*$clave\s*=\s*""([^""]*)"""); if ($m.Success) { $m.Groups[1].Value } else { '' } }
+
+# ---------------------------------------------------------------- configuracion
+$Conf = Read-Json $ConfPath
+if (-not $Conf -or -not $Conf.url) {
+    Say 'Falta la dirección del modpack (la misma que usa el launcher).' 'Yellow'
+    $u = (Read-Host 'Pega la dirección').Trim().TrimEnd('/')
+    if ($u -notmatch '^https?://\S+$') { throw 'Esa dirección no es válida.' }
+    $Conf = [pscustomobject]@{ url = $u }
+    Save-Json $ConfPath $Conf
+}
+$Url = ([string]$Conf.url).TrimEnd('/')
+$Java = @([string]$Conf.java, (Join-Path $env:LOCALAPPDATA 'Pugcraft\java\bin\java.exe')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if (-not $Java) { $Java = 'java' }
+
+# ---------------------------------------------------------------- mods que solo sirven al jugador
+function Get-SoloCliente {
+    if (-not (Test-Path -LiteralPath $ListaPath)) { return @() }
+    @(Get-Content -LiteralPath $ListaPath -Encoding UTF8 | ForEach-Object { ($_ -replace '#.*$', '').Trim().ToLowerInvariant() } | Where-Object { $_ })
+}
+
+# Nombre del mod y si su propio archivo dice que es solo para el juego del jugador.
+function Get-InfoMod([string]$jar) {
+    $r = @{ id = ''; cliente = $false }
+    try {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $z = [System.IO.Compression.ZipFile]::OpenRead($jar)
+        try {
+            $e = $z.GetEntry('META-INF/neoforge.mods.toml'); if (-not $e) { $e = $z.GetEntry('META-INF/mods.toml') }
+            if ($e) {
+                $sr = New-Object System.IO.StreamReader($e.Open()); $t = $sr.ReadToEnd(); $sr.Close()
+                $m = [regex]::Match($t, '(?s)\[\[mods\]\].*?modId\s*=\s*"([\w\-]+)"')
+                if ($m.Success) { $r.id = $m.Groups[1].Value.ToLowerInvariant() }
+                if ($t -match 'displayTest\s*=\s*"IGNORE_ALL_VERSION"' -or $t -match 'clientSideOnly\s*=\s*true') { $r.cliente = $true }
+            } elseif ($e = $z.GetEntry('fabric.mod.json')) {
+                $sr = New-Object System.IO.StreamReader($e.Open()); $t = $sr.ReadToEnd(); $sr.Close()
+                if ($t -match '"environment"\s*:\s*"client"') { $r.cliente = $true }
+            }
+        } finally { $z.Dispose() }
+    } catch { }
+    $r
+}
+
+function Test-SoloCliente([string]$jar, $lista) {
+    $nombre = [System.IO.Path]::GetFileName($jar).ToLowerInvariant()
+    $i = Get-InfoMod $jar
+    if ($i.cliente) { return $true }
+    foreach ($x in $lista) { if (($i.id -and $i.id -eq $x) -or $nombre.StartsWith($x)) { return $true } }
+    $false
+}
+
+# ---------------------------------------------------------------- copiar el modpack publicado
+function Sync-Pack {
+    $pack = Get-Texto "$Url/pack.toml"
+    $version = Get-Valor $pack 'version'
+    $mc = Get-Valor $pack 'minecraft'; $neo = Get-Valor $pack 'neoforge'
+    Install-NeoForge $neo
+    $indexNombre = ([regex]::Match($pack, '(?ms)^\[index\].*?^\s*file\s*=\s*"([^"]+)"')).Groups[1].Value
+    if (-not $indexNombre) { $indexNombre = 'index.toml' }
+    $index = Get-Texto "$Url/$indexNombre"
+    $remoto = [ordered]@{}
+    foreach ($b in [regex]::Matches($index, '(?ms)^\[\[files\]\](.*?)(?=^\[\[files\]\]|\z)')) {
+        $f = Get-Valor $b.Groups[1].Value 'file'; $h = (Get-Valor $b.Groups[1].Value 'hash').ToLowerInvariant()
+        if (-not $f -or -not $h) { continue }
+        if ($f -match '(^|/)\.\.(/|$)' -or $f -match '^[/\\]' -or $f -match ':') { continue }
+        if (-not ($Carpetas | Where-Object { $f.StartsWith($_) })) { continue }
+        $remoto[$f] = $h
+    }
+    $est = Read-Json $EstadoPath
+    $antes = @{}
+    if ($est -and $est.archivos) { foreach ($p in $est.archivos.PSObject.Properties) { $antes[$p.Name] = [string]$p.Value } }
+    $lista = Get-SoloCliente
+    $nuevos = 0; $quitados = 0; $nApart = 0
+    New-Item -ItemType Directory -Force -Path $Apartados | Out-Null
+    foreach ($f in $remoto.Keys) {
+        $h = $remoto[$f]
+        $dest = Join-Path $Raiz ($f.Replace('/', '\'))
+        $aparte = if ($f.StartsWith('mods/')) { Join-Path $Apartados ([System.IO.Path]::GetFileName($f)) } else { '' }
+        $esta = if (Test-Path -LiteralPath $dest) { $dest } elseif ($aparte -and (Test-Path -LiteralPath $aparte)) { $aparte } else { '' }
+        # ya esta y no cambio en el modpack: se respeta (asi tus cambios en config no se pierden)
+        if ($esta -and $antes[$f] -eq $h) { continue }
+        if ($esta -and -not $antes.ContainsKey($f) -and (Get-ShaArchivo $esta) -eq $h) { continue }
+        $bytes = Get-Bytes "$Url/$f" 60000
+        if ((Get-Sha $bytes) -ne $h) { Say "No coincide la descarga de $f; se deja para la próxima." 'Yellow'; $remoto[$f] = $antes[$f]; continue }
+        if ($esta) { Remove-Item -LiteralPath $esta -Force }
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+        [System.IO.File]::WriteAllBytes($dest, $bytes)
+        $nuevos++
+    }
+    # lo que ya no esta en el modpack (solo lo que puso este programa)
+    foreach ($f in $antes.Keys) {
+        if ($remoto.Contains($f)) { continue }
+        foreach ($p in @((Join-Path $Raiz ($f.Replace('/', '\'))), $(if ($f.StartsWith('mods/')) { Join-Path $Apartados ([System.IO.Path]::GetFileName($f)) }))) {
+            if ($p -and (Test-Path -LiteralPath $p)) { Remove-Item -LiteralPath $p -Force; $quitados++ }
+        }
+    }
+    # los mods del jugador, fuera de la carpeta del servidor
+    foreach ($jar in @(Get-ChildItem -LiteralPath $Mods -Filter '*.jar' -File -ErrorAction SilentlyContinue)) {
+        if (Test-SoloCliente $jar.FullName $lista) { Move-Item -LiteralPath $jar.FullName -Destination (Join-Path $Apartados $jar.Name) -Force; $nApart++ }
+    }
+    Save-Json $EstadoPath ([ordered]@{ version = $version; minecraft = $mc; neoforge = $neo; archivos = $remoto })
+    $det = @(); if ($nuevos) { $det += "$nuevos archivos nuevos" }; if ($quitados) { $det += "$quitados quitados" }; if ($nApart) { $det += "$nApart mods de jugador apartados" }
+    Say ("Modpack {0}{1}" -f $version, $(if ($det) { ': ' + ($det -join ', ') } else { ', ya estaba al día' })) 'Green'
+    $version
+}
+
+function Get-VersionRemota { try { Get-Valor (Get-Texto "$Url/pack.toml") 'version' } catch { '' } }
+
+# ---------------------------------------------------------------- NeoForge
+function Get-ArgsFile([string]$neo) { Join-Path $Raiz "libraries\net\neoforged\neoforge\$neo\win_args.txt" }
+function Install-NeoForge([string]$neo) {
+    if (-not $neo -or (Test-Path -LiteralPath (Get-ArgsFile $neo))) { return }
+    Say "Instalando NeoForge $neo (solo la primera vez o cuando cambia)..." 'Cyan'
+    $jar = Join-Path $Raiz 'neoforge-installer.jar'
+    [System.IO.File]::WriteAllBytes($jar, (Get-Bytes "https://maven.neoforged.net/releases/net/neoforged/neoforge/$neo/neoforge-$neo-installer.jar" 120000))
+    & $Java -jar $jar --installServer $Raiz | Out-File -LiteralPath (Join-Path $Raiz 'instalacion.log') -Encoding utf8
+    Remove-Item -LiteralPath $jar, "$jar.log" -Force -ErrorAction SilentlyContinue
+    foreach ($f in 'run.bat', 'run.sh') { Remove-Item -LiteralPath (Join-Path $Raiz $f) -Force -ErrorAction SilentlyContinue }
+    if (-not (Test-Path -LiteralPath (Get-ArgsFile $neo))) { throw "No se pudo instalar NeoForge $neo. Mira instalacion.log." }
+}
+
+# ---------------------------------------------------------------- consola remota (para avisar y cerrar)
+function Get-Propiedades {
+    $p = Join-Path $Raiz 'server.properties'
+    $l = if (Test-Path -LiteralPath $p) { @(Get-Content -LiteralPath $p -Encoding UTF8) } else { @() }
+    $d = [ordered]@{}; foreach ($x in $l) { if ($x -match '^\s*([^#=][^=]*)=(.*)$') { $d[$Matches[1].Trim()] = $Matches[2] } }
+    $d
+}
+function Initialize-Rcon {
+    $p = Join-Path $Raiz 'server.properties'
+    $d = Get-Propiedades
+    $cambio = $false
+    if ($d['enable-rcon'] -ne 'true') { $d['enable-rcon'] = 'true'; $cambio = $true }
+    if (-not $d['rcon.port']) { $d['rcon.port'] = '25575'; $cambio = $true }
+    if (-not $d['rcon.password']) { $d['rcon.password'] = [guid]::NewGuid().ToString('N'); $cambio = $true }
+    if ($d['broadcast-rcon-to-ops'] -ne 'false') { $d['broadcast-rcon-to-ops'] = 'false'; $cambio = $true }
+    if ($cambio) { [System.IO.File]::WriteAllLines($p, [string[]]@($d.Keys | ForEach-Object { "$_=$($d[$_])" }), $Utf8) }
+    $script:Rcon = @{ puerto = [int]$d['rcon.port']; clave = [string]$d['rcon.password'] }
+}
+function Send-Rcon([string]$cmd) {
+    $c = New-Object System.Net.Sockets.TcpClient
+    try {
+        $c.Connect('127.0.0.1', $script:Rcon.puerto); $s = $c.GetStream(); $s.ReadTimeout = 5000
+        $enviar = {
+            param($id, $tipo, $txt)
+            $b = [System.Text.Encoding]::UTF8.GetBytes($txt)
+            $m = New-Object System.IO.MemoryStream; $w = New-Object System.IO.BinaryWriter($m)
+            $w.Write([int](10 + $b.Length)); $w.Write([int]$id); $w.Write([int]$tipo); $w.Write($b); $w.Write([byte]0); $w.Write([byte]0)
+            $a = $m.ToArray(); $s.Write($a, 0, $a.Length)
+            $r = New-Object System.IO.BinaryReader($s); $n = $r.ReadInt32(); $rid = $r.ReadInt32(); [void]$r.ReadBytes($n - 4); $rid
+        }
+        if ((& $enviar 1 3 $script:Rcon.clave) -eq -1) { throw 'Clave de rcon rechazada' }
+        [void](& $enviar 2 2 $cmd)
+        $true
+    } catch { $false } finally { $c.Close() }
+}
+
+# ---------------------------------------------------------------- arranque que no se deja tumbar por un mod de jugador
+function Get-ModsQueFallan([datetime]$desde) {
+    $ids = @()
+    foreach ($cr in @(Get-ChildItem -LiteralPath (Join-Path $Raiz 'crash-reports') -Filter '*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $desde })) {
+        $t = [System.IO.File]::ReadAllText($cr.FullName)
+        if ($t -notmatch 'invalid dist DEDICATED_SERVER') { continue }   # solo fallos de mods de jugador
+        $ids += [regex]::Matches($t, 'Failure message: .*?\(([\w\-]+)\) has failed to load correctly') | ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() }
+    }
+    $log = Join-Path $Raiz 'logs\latest.log'
+    if (Test-Path -LiteralPath $log) {
+        $t = [System.IO.File]::ReadAllText($log)
+        foreach ($c in ([regex]::Matches($t, 'Failed to load class (\S+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)) {
+            $ruta = $c.Replace('.', '/') + '.class'
+            foreach ($jar in @(Get-ChildItem -LiteralPath $Mods -Filter '*.jar' -File)) {
+                try {
+                    $z = [System.IO.Compression.ZipFile]::OpenRead($jar.FullName)
+                    try { if ($z.GetEntry($ruta)) { $i = Get-InfoMod $jar.FullName; $ids += $(if ($i.id) { $i.id } else { $jar.Name.ToLowerInvariant() }) } } finally { $z.Dispose() }
+                } catch { }
+            }
+        }
+    }
+    @($ids | Select-Object -Unique)
+}
+
+function Test-Listo { $log = Join-Path $Raiz 'logs\latest.log'; (Test-Path -LiteralPath $log) -and ([System.IO.File]::ReadAllText($log) -match 'Done \(') }
+
+# ---------------------------------------------------------------- principal
+$version = ''
+$intentos = 0
+while ($true) {
+    try { $version = Sync-Pack } catch { Say "No se pudo actualizar desde el modpack: $($_.Exception.Message). Se abre con lo que ya hay." 'Yellow' }
+    if ($SoloActualizar) { return }
+    $est = Read-Json $EstadoPath
+    $neo = if ($est) { [string]$est.neoforge } else { '' }
+    $argsFile = if ($neo) { Get-ArgsFile $neo } else { @(Get-ChildItem -Path (Join-Path $Raiz 'libraries\net\neoforged\neoforge\*\win_args.txt') -ErrorAction SilentlyContinue | Select-Object -Last 1).FullName }
+    if (-not $argsFile -or -not (Test-Path -LiteralPath $argsFile)) { throw 'Falta NeoForge. Revisa la dirección del modpack en servidor.json.' }
+    Initialize-Rcon
+    $rel = $argsFile.Substring($Raiz.Length + 1).Replace('\', '/')
+    Say "Abriendo el servidor (modpack $version). Escribe stop para apagarlo." 'Cyan'
+    $t0 = Get-Date
+    $p = Start-Process -FilePath $Java -ArgumentList "@user_jvm_args.txt @$rel nogui" -WorkingDirectory $Raiz -NoNewWindow -PassThru
+    $motivo = ''; $mirada = Get-Date
+    while (-not $p.HasExited) {
+        Start-Sleep -Seconds 2
+        if (((Get-Date) - $mirada).TotalSeconds -lt 60 -or -not $version) { continue }
+        $mirada = Get-Date
+        $v = Get-VersionRemota
+        if ($v -and $v -ne $version) {
+            Say "Publicaste la versión $v. El servidor se reinicia en 60 segundos para actualizarse." 'Cyan'
+            if (Send-Rcon "say Nueva versión del modpack ($v). El servidor se reinicia en 1 minuto; actualiza el launcher y vuelve a entrar.") {
+                Start-Sleep -Seconds 50
+                [void](Send-Rcon 'say Reiniciando...'); Start-Sleep -Seconds 10
+                [void](Send-Rcon 'stop')
+                $motivo = 'actualizar'
+                if (-not $p.WaitForExit(120000)) { $p.Kill() }
+            } else { Say 'No pude avisar al servidor; se actualizará la próxima vez que lo abras.' 'Yellow'; $version = $v }
+        }
+    }
+    if ($motivo -eq 'actualizar') { $intentos = 0; continue }
+    if (-not (Test-Listo)) {
+        $malos = Get-ModsQueFallan $t0
+        if ($malos.Count -and $intentos -lt 8) {
+            $intentos++
+            Say ("Estos mods son solo para el juego del jugador y no dejan arrancar el servidor: {0}. Se apartan y se vuelve a intentar." -f ($malos -join ', ')) 'Yellow'
+            Add-Content -LiteralPath $ListaPath -Value ($malos | ForEach-Object { "$_    # apartado solo al fallar el $(Get-Date -Format yyyy-MM-dd)" }) -Encoding UTF8
+            continue
+        }
+        Say 'El servidor no llegó a arrancar. Mira la carpeta logs (o crash-reports).' 'Red'
+    }
+    break
+}

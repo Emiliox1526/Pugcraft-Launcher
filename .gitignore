@@ -10,6 +10,7 @@
 !/docs/
 !/launcher/
 !/vps/
+!/servidor/
 !/admin/
 /admin/*
 !/admin/admin.ps1

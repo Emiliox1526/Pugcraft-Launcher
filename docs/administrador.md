@@ -10,6 +10,7 @@ Tú editas el modpack como siempre, en tu carpeta de Modrinth. Cuando quieras ma
 | `launcher/` | El launcher de tus amigos |
 | `admin/` | El programa del panel y tus datos: configuración, historial y copias |
 | `vps/instalar-vps.sh` | Prepara el VPS, se ejecuta una sola vez |
+| `servidor/` | El servidor de Minecraft, que se actualiza solo con cada publicación |
 
 Todo lo que genera el panel (hashes, historial, avisos) se guarda en `admin/estado/`, y las versiones guardadas en `admin/copias/`. Si tienes tu propio Freesm en `admin/FreesmLauncher/`, se reparte ese; si no, se descarga la versión oficial.
 
@@ -79,6 +80,18 @@ En **Ajustes > En un VPS** rellena la IP, la carpeta y la dirección pública y 
 2. **Jugadores > Crear programa**, y pasa el `.exe` resultante a tus amigos. Ya lleva la dirección del servidor. También pueden bajar el launcher desde GitHub y pegar la dirección pública la primera vez.
 
 Al cambiar de modo (este PC / VPS) la próxima publicación vuelve a subir todo. Hay que crear de nuevo el programa para tus amigos, porque lleva la dirección del servidor.
+
+## El servidor de Minecraft
+
+La carpeta `servidor` tiene lo necesario para que el servidor siga siempre al modpack. Cópiala en el PC con Windows donde vaya a estar el servidor y abre `Iniciar servidor.cmd`.
+
+- La primera vez pide la dirección del modpack, la misma que usa el launcher, y la guarda en `servidor.json`. También instala NeoForge.
+- Cada vez que se abre, copia del modpack publicado los mods, `config` y `defaultconfigs` nuevos. Lo que ya no está en el modpack se quita.
+- Mientras está abierto, mira cada minuto si publicaste otra versión. Si es así, avisa en el chat, espera un minuto, se cierra y vuelve a abrirse ya actualizado.
+- Los mods que solo funcionan en el juego del jugador van a `mods-solo-cliente`. La lista está en `solo-cliente.txt` (un modId por línea). Si un mod nuevo hace fallar el arranque por ser de jugador, se añade solo a la lista y se vuelve a intentar.
+- Si cambias a mano un archivo de configuración del servidor, se respeta hasta que el modpack traiga otra versión de ese mismo archivo.
+- Para avisar y cerrarse usa la consola remota de Minecraft (rcon), con una clave aleatoria en `server.properties`. En un VPS, no abras el puerto 25575 en el cortafuegos.
+- Para apagarlo, escribe `stop` en su ventana.
 
 ## Cómo reciben tus amigos las cosas
 
