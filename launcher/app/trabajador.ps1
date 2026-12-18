@@ -7,7 +7,8 @@ param(
     [string]$Nombre = '',
     [string]$Tipo = 'offline',
     [int]$RamMB = 6144,
-    [string]$Entrar = '',
+    [string]$Lista = '',
+    [switch]$Directo,
     [switch]$Reparar,
     [switch]$SinActualizar,
     [switch]$Prueba,
@@ -255,6 +256,43 @@ function Watch-Juego($f) {
     Set-Estado 'inactivo' '' 0
 }
 
+# Pone el servidor en la lista de Multijugador (servers.dat, formato NBT sin comprimir), sin tocar los
+# servidores que el jugador ya tenga. El juego abre en el menu principal y el servidor ya esta ahi.
+function Add-ServidorLista([string]$dir, [string]$nombre) {
+    if (-not (Test-DirJuego $dir)) { return }
+    New-Item -ItemType Directory -Force -Path $Mc | Out-Null
+    $ruta = Join-Path $Mc 'servers.dat'
+    $u8 = [System.Text.Encoding]::UTF8
+    $cad = { param($s) $b = $u8.GetBytes($s); , ([byte[]](@([byte](($b.Length -shr 8) -band 255), [byte]($b.Length -band 255)) + $b)) }
+    $entrada = [byte[]](@(8) + (& $cad 'name') + (& $cad $nombre) + @(8) + (& $cad 'ip') + (& $cad $dir) + @(0))
+    $marca = [byte[]](@(8) + (& $cad 'ip') + (& $cad $dir))
+    $cab = [byte[]](@(9) + (& $cad 'servers'))
+    $buscar = { param([byte[]]$h, [byte[]]$n) for ($i = 0; $i -le $h.Length - $n.Length; $i++) { $ok = $true; for ($k = 0; $k -lt $n.Length; $k++) { if ($h[$i + $k] -ne $n[$k]) { $ok = $false; break } }; if ($ok) { return $i } }; -1 }
+    $nuevo = $null
+    if (Test-Path -LiteralPath $ruta) {
+        $b = [System.IO.File]::ReadAllBytes($ruta)
+        if ((& $buscar $b $marca) -ge 0) { return }
+        $i = & $buscar $b $cab
+        if ($i -ge 0 -and $b.Length -ge $i + 15) {
+            $p = $i + $cab.Length
+            $n = ([int]$b[$p + 1] -shl 24) -bor ([int]$b[$p + 2] -shl 16) -bor ([int]$b[$p + 3] -shl 8) -bor [int]$b[$p + 4]
+            if ($b[$p] -eq 10 -or $n -eq 0) {
+                $n++
+                $l = New-Object System.Collections.Generic.List[byte]
+                $l.AddRange([byte[]]$b[0..($p - 1)])
+                $l.AddRange([byte[]]@(10, (($n -shr 24) -band 255), (($n -shr 16) -band 255), (($n -shr 8) -band 255), ($n -band 255)))
+                $l.AddRange($entrada)
+                if ($b.Length -gt $p + 5) { $l.AddRange([byte[]]$b[($p + 5)..($b.Length - 1)]) }
+                $nuevo = $l.ToArray()
+            }
+        }
+        if (-not $nuevo) { Copy-Item -LiteralPath $ruta -Destination "$ruta.antes" -Force }
+    }
+    if (-not $nuevo) { $nuevo = [byte[]](@(10, 0, 0) + $cab + @(10, 0, 0, 0, 1) + $entrada + @(0)) }
+    [System.IO.File]::WriteAllBytes($ruta, $nuevo)
+    Write-Log "Servidor $dir en la lista de Multijugador"
+}
+
 function Initialize-Freesm {
     $p = Join-Path $FreesmDir 'portable.txt'
     if (-not (Test-Path -LiteralPath $p)) { [System.IO.File]::WriteAllText($p, '', $Utf8) }
@@ -461,7 +499,8 @@ try {
     if (-not (Test-Path -LiteralPath $exe)) { throw 'Falta el motor del juego. Pulsa Jugar para reinstalarlo.' }
     $argLine = "-d `"$FreesmDir`" -l $InstId"
     if ($Tipo -eq 'offline') { $argLine += " -a `"$Nombre`"" }
-    if ($Entrar -and (Test-DirJuego $Entrar)) { $argLine += " -s `"$Entrar`"" }
+    try { Add-ServidorLista $Lista 'Pugcraft' } catch { Write-Log "No se pudo poner el servidor en la lista: $($_.Exception.Message)" }
+    if ($Directo -and (Test-DirJuego $Lista)) { $argLine += " -s `"$Lista`"" }
     $f = Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory $FreesmDir -PassThru
     Write-Log "Freesm lanzado (pid $($f.Id))"
     Watch-Juego $f

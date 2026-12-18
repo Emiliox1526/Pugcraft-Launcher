@@ -50,7 +50,7 @@ function Get-RamSugerida {
 }
 function Get-Cfg {
     $c = Read-JsonSafe $ConfigPath
-    $r = [ordered]@{ nombre = ''; tipo = 'offline'; ramMB = (Get-RamSugerida); acceso = $false; entrar = $true }
+    $r = [ordered]@{ nombre = ''; tipo = 'offline'; ramMB = (Get-RamSugerida); acceso = $false; directo = $false }
     if ($c) { foreach ($k in @($r.Keys)) { if ($c.PSObject.Properties.Name -contains $k) { $r[$k] = $c.$k } } }
     [pscustomobject]$r
 }
@@ -157,7 +157,10 @@ function Start-Trabajo([bool]$reparar, [bool]$sinActualizar) {
     $opc = if ($IsWin) { '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden' } else { '-NoProfile' }
     $a = "$opc -File `"$App$([System.IO.Path]::DirectorySeparatorChar)trabajador.ps1`" -Servidor `"$Servidor`" -Datos `"$Datos`" -Nombre `"$($cfg.nombre)`" -Tipo $($cfg.tipo) -RamMB $($cfg.ramMB)"
     $dirJuego = [string](Get-Com 'servidor')
-    if ($cfg.entrar -and (Test-DirJuego $dirJuego)) { $a += " -Entrar `"$dirJuego`"" }
+    if (Test-DirJuego $dirJuego) {
+        $a += " -Lista `"$dirJuego`""   # el servidor queda en la lista de Multijugador
+        if ($cfg.directo) { $a += ' -Directo' }
+    }
     if ($reparar) { $a += ' -Reparar' }
     if ($sinActualizar) { $a += ' -SinActualizar' }
     if ($Prueba) { $a += ' -Prueba' }
@@ -258,7 +261,7 @@ function Get-EstadoUi {
         primeraVez = (([string]$cfg.nombre -eq '') -and ([string]$cfg.tipo -eq 'offline'))
         instalado = [bool]$ins; versionLocal = $vl; versionRemota = $vr
         minecraft = $(if ($script:Remoto) { $script:Remoto.minecraft } else { '' }); servidorOk = $script:ServidorOk; novedades = @($script:Novedades)
-        entrar = [bool]$cfg.entrar; ramTotalMB = $script:RamTotalMB; ramSugerida = (Get-RamSugerida); comunidad = (Get-ComunidadUi)
+        entrar = [bool]$cfg.directo; ramTotalMB = $script:RamTotalMB; ramSugerida = (Get-RamSugerida); comunidad = (Get-ComunidadUi)
         premiumListo = (Test-Path -LiteralPath (Join-Path $FreesmDir 'freesmlauncher.exe')); admin = [bool](Get-AdminDir)
     }
 }
@@ -308,7 +311,7 @@ function Set-Config($c) {
     $ram = if ($c.ramMB) { [int]$c.ramMB } else { [int]$cfg.ramMB }
     if ($ram -lt 2048 -or $ram -gt 32768) { throw 'Memoria no valida.' }
     $cfg.nombre = $nombre; $cfg.tipo = $tipo; $cfg.ramMB = $ram
-    if ($null -ne $c.entrar) { $cfg.entrar = [bool]$c.entrar }
+    if ($null -ne $c.entrar) { $cfg.directo = [bool]$c.entrar }
     Save-Cfg $cfg
 }
 

@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.5.6
+
+**Jugadores**
+
+- El juego abre en el menú principal, ya no entra directo al servidor. El servidor de la comunidad aparece en Multijugador sin tener que añadirlo (se respetan los servidores que ya tengas).
+- Quien quiera entrar directo puede activarlo en Ajustes.
+
 ## 1.5.5
 
 **Jugadores**
