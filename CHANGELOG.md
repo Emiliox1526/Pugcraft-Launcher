@@ -1,5 +1,16 @@
 # Cambios
 
+## 1.6.6
+
+**Jugadores**
+
+- Arreglado: en un PC donde nunca se había instalado Pugcraft, el juego se quedaba en "Abriendo Minecraft" y fallaba a los 30 minutos. El motor del juego mostraba escondido su asistente de primera vez. Ya no lo muestra, y si aparece otra ventana parecida Pugcraft lo dice en vez de esperar.
+- Si el administrador cambia la versión de Minecraft o NeoForge, el juego de los jugadores se actualiza a ella.
+
+**Administrador**
+
+- Cambiar Minecraft o NeoForge en Ajustes cuenta como un cambio que hay que publicar, aunque los archivos sean los mismos.
+
 ## 1.6.5
 
 **Servidor de Minecraft**

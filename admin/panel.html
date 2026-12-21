@@ -543,7 +543,7 @@ function renderLista() {
 }
 function renderPublicar() {
   const c = E.cambios, t = E.tarea, ocupado = t.activa;
-  const hay = !!c && (c.total > 0 || c.totalBorrados > 0);
+  const hay = !!c && (c.total > 0 || c.totalBorrados > 0 || !!c.juego);
   $('#verActual').textContent = E.version || '—';
   $('#verSig').textContent = (versionPropia && $('#inputVersion').value) ? $('#inputVersion').value : (c ? c.siguiente : '—');
   $('#bloqueSig').hidden = !hay; $('#flecha').style.display = hay ? '' : 'none'; $('#alDia').hidden = hay || !c;
@@ -552,6 +552,7 @@ function renderPublicar() {
   if (!c) { $('#cabTitulo').textContent = ocupado && t.nombre === 'cambios' ? 'Revisando los archivos…' : 'Todavía no se revisaron los archivos'; $('#cabFecha').textContent = ''; }
   else {
     const partes = [];
+    if (c.juego) partes.push(c.juego);
     if (c.total) partes.push(c.total + (c.total === 1 ? ' archivo nuevo o cambiado' : ' archivos nuevos o cambiados') + ' (' + mb(c.bytes) + ')');
     if (c.totalBorrados) partes.push(c.totalBorrados + (c.totalBorrados === 1 ? ' se quitará' : ' se quitarán') + ' a los jugadores');
     $('#cabTitulo').textContent = partes.length ? partes.join(' · ') : 'Sin cambios pendientes';

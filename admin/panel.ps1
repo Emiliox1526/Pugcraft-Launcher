@@ -177,7 +177,8 @@ function Get-CambiosResumen {
     $c = Read-JsonSafe $CambiosPath
     if (-not $c) { return $null }
     @{ fecha = [string]$c.fecha; version = [string]$c.version; siguiente = [string]$c.siguiente; total = [int]$c.total
-       bytes = [int64]$c.bytes; totalBorrados = [int]$c.totalBorrados; archivosModpack = [int]$c.archivosModpack; mods = $c.mods }
+       bytes = [int64]$c.bytes; totalBorrados = [int]$c.totalBorrados; archivosModpack = [int]$c.archivosModpack; mods = $c.mods
+       juego = [string]$c.juego }
 }
 
 function Get-EstadoUi {

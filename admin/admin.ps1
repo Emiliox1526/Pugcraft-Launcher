@@ -627,6 +627,19 @@ function Save-Copia($cfg, [string]$version, [string]$root, $cur, [string]$mc, [s
     } catch { Say "Aviso: no se pudo guardar la copia de esta versión ($($_.Exception.Message))" 'Yellow' }
 }
 
+# Minecraft y NeoForge de la última versión publicada, sacados de su copia (solo se lee el principio del archivo).
+function Get-VersionesPublicadas($cfg) {
+    $f = Join-Path $Copias "$([string]$cfg.Version).json"
+    if (-not (Test-Path -LiteralPath $f)) { return $null }
+    $r = New-Object System.IO.StreamReader($f, [System.Text.Encoding]::UTF8)
+    try { $buf = New-Object char[] 1024; $n = $r.Read($buf, 0, 1024); $ini = New-Object string($buf, 0, $n) } finally { $r.Dispose() }
+    $o = @{ minecraft = ''; neoforge = '' }
+    if ($ini -match '"minecraft"\s*:\s*"([^"]*)"') { $o.minecraft = $Matches[1] }
+    if ($ini -match '"neoforge"\s*:\s*"([^"]*)"') { $o.neoforge = $Matches[1] }
+    if (-not $o.neoforge) { return $null }
+    [pscustomobject]$o
+}
+
 function Read-Copia([string]$version) {
     if ($version -notmatch '^\d+(\.\d+){1,3}$') { throw "Versión no válida: $version" }
     $f = Join-Path $Copias "$version.json"
@@ -745,7 +758,17 @@ function Publish-Local($cfg, $scan, $diff, $stage) {
 function Get-CambiosResumen($cfg, $scan, $cur, $diff) {
     $bytes = 0; foreach ($r in $diff.Changed) { $bytes += $cur[$r].s }
     $lista = @($diff.Changed | ForEach-Object { [ordered]@{ p = $_; s = $cur[$_].s; nuevo = ($diff.Nuevos -contains $_) } } | Select-Object -First 400)
+    # cambio de Minecraft o NeoForge en Ajustes: también hay que publicar
+    $juego = ''
+    $antes = Get-VersionesPublicadas $cfg
+    if ($antes) {
+        $p = @()
+        if ($antes.minecraft -ne [string]$cfg.Minecraft) { $p += "Minecraft $($antes.minecraft) → $($cfg.Minecraft)" }
+        if ($antes.neoforge -ne [string]$cfg.NeoForge) { $p += "NeoForge $($antes.neoforge) → $($cfg.NeoForge)" }
+        $juego = $p -join ' · '
+    }
     [ordered]@{
+        juego = $juego
         fecha = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); version = $cfg.Version; siguiente = (Step-Version $cfg.Version)
         total = $diff.Changed.Count; bytes = $bytes; cambiados = $lista
         totalBorrados = $diff.Removed.Count; borrados = @($diff.Removed | Select-Object -First 400)
@@ -797,7 +820,11 @@ function Invoke-Publicar {
         $diff = Get-Diff $cur
     }
     Show-Diff $diff $cur
-    if ($diff.Changed.Count -eq 0 -and $diff.Removed.Count -eq 0 -and -not $Version) {
+    # Cambiar Minecraft o NeoForge en Ajustes también es un cambio, aunque los archivos sean los mismos.
+    $antes = Get-VersionesPublicadas $cfg
+    $cambiaJuego = $antes -and ($antes.minecraft -ne $mc -or $antes.neoforge -ne $neo)
+    if ($cambiaJuego) { Say "Cambia el juego: Minecraft $($antes.minecraft) / NeoForge $($antes.neoforge) -> Minecraft $mc / NeoForge $neo" 'Yellow' }
+    if ($diff.Changed.Count -eq 0 -and $diff.Removed.Count -eq 0 -and -not $Version -and -not $cambiaJuego) {
         Say $(if ($Restaurar) { "Tus jugadores ya tienen los archivos de la versión $Restaurar." } else { 'No hay cambios en el modpack.' }) 'Green'
         Publish-Comunidad $cfg
         Publish-Launcher $cfg

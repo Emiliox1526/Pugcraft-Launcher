@@ -21,6 +21,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 $Servidor = $Servidor.TrimEnd('/')
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 $IsWin = ($env:OS -eq 'Windows_NT')
+$script:VistasFreesm = @{}
 
 $EstadoDir   = Join-Path $Datos 'estado'
 $TrabajoPath = Join-Path $EstadoDir 'trabajo.json'
@@ -210,7 +211,8 @@ public static class PugVentanas2 {
     try { $t = [PugVentanas2]::Ocultar([uint32]$procId) } catch { }
     # un aviso o error de Freesm: escondido nadie lo contestaria, asi que se corta y se dice aqui
     foreach ($x in ($t -split "`n")) {
-        if ($x -match '(?i)error|fail|warning|memory|could not|unable|crash') { $script:AvisoFreesm = $x.Trim() }
+        if ($x -and -not $script:VistasFreesm.ContainsKey($x)) { $script:VistasFreesm[$x] = $true; Write-Log "Ventana de Freesm escondida: $x" }
+        if ($x -match '(?i)error|fail|warning|memory|could not|unable|crash|setup|wizard') { $script:AvisoFreesm = $x.Trim() }
     }
 }
 
@@ -317,6 +319,8 @@ function Initialize-Freesm {
         ShowConsole = 'false'; AutoCloseConsole = 'true'; ShowConsoleOnError = 'false'
         # sin preguntas que nadie veria (las ventanas de Freesm estan escondidas)
         LowMemWarning = 'false'
+        # sin el asistente de primera vez (preguntaba si descargar Java y se quedaba escondido esperando)
+        UserAskedAboutAutomaticJavaDownload = 'true'
     })
     Set-IniKeys (Join-Path $FreesmDir 'prismlauncher_update.cfg') ([ordered]@{ auto_check = 'false' })
 }
@@ -336,8 +340,17 @@ function Initialize-Instancia($remoto) {
         OverrideConsole = 'true'; ShowConsole = 'false'; AutoCloseConsole = 'true'; ShowConsoleOnError = 'false'
         LowMemWarning = 'false'
     })
+    # Se reescribe también cuando el administrador cambió Minecraft o NeoForge: si no, el jugador se queda con la versión vieja.
     $mmc = Join-Path $InstDir 'mmc-pack.json'
-    if (-not (Test-Path -LiteralPath $mmc)) {
+    $actual = Read-JsonSafe $mmc
+    $alDia = $false
+    if ($actual -and $actual.components) {
+        $mcV = ($actual.components | Where-Object { $_.uid -eq 'net.minecraft' } | Select-Object -First 1).version
+        $nfV = ($actual.components | Where-Object { $_.uid -eq 'net.neoforged' } | Select-Object -First 1).version
+        $alDia = ($mcV -eq [string]$remoto.minecraft) -and ($nfV -eq [string]$remoto.neoforge)
+    }
+    if (-not $alDia) {
+        if ($actual) { Write-Log "Cambio de juego en la instancia: NeoForge $nfV -> $($remoto.neoforge), Minecraft $mcV -> $($remoto.minecraft)" }
         $j = @"
 {
   "components": [
