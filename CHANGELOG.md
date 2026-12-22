@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.7.2
+
+**Jugadores**
+
+- Si el juego no llega a abrirse, el informe trae ahora lo que dijo el motor del juego (Freesm) antes de cerrarse.
+- El servidor vuelve a tener los mods de jugador que exige el juego para entrar (EMI y los demás); solo queda fuera Shatterpoint.
+
 ## 1.7.1
 
 **Administrador**

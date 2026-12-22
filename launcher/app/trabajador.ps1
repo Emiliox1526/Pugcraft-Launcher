@@ -248,7 +248,12 @@ function Watch-Juego($f) {
         Start-Sleep -Milliseconds 250
     }
     if (-not $juego) {
-        if ($f.HasExited) { throw 'El juego no llegó a abrirse. Pulsa Reparar y vuelve a intentarlo.' }
+        if ($f.HasExited) {
+            # lo que dijo Freesm antes de cerrarse va al registro, para que salga en el informe
+            $fl = Join-Path $FreesmDir 'logs\FreesmLauncher-0.log'
+            try { foreach ($x in @(Get-Content -LiteralPath $fl -Tail 300 -Encoding UTF8 -ErrorAction Stop | Where-Object { $_ -match '(?i)critical|fatal|error|fail|warning: (?!QWindows)' } | Select-Object -Last 15)) { Write-Log ("Freesm: " + $x.Trim()) } } catch { }
+            throw 'El juego no llegó a abrirse. Pulsa Reparar y vuelve a intentarlo.'
+        }
         return
     }
     Write-Log "Minecraft abierto (pid $($juego.Id))"

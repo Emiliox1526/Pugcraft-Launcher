@@ -229,6 +229,7 @@ function New-Informe {
     $fallo = Get-ChildItem -LiteralPath (Join-Path $Mc 'crash-reports') -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     $partes = @(, @('Launcher', (Join-Path $Datos 'registro.txt'), 60, $false))
     if ($fallo) { $partes += , @("Ultimo cierre inesperado ($($fallo.Name))", $fallo.FullName, 120, $true) }
+    $partes += , @('Motor del juego (Freesm)', (Join-Path $FreesmDir 'logs\FreesmLauncher-0.log'), 80, $false)
     $partes += , @('Minecraft', (Join-Path $Mc 'logs\latest.log'), 200, $false)
     foreach ($p in $partes) {
         $b.Add(''); $b.Add("===== $($p[0])")
