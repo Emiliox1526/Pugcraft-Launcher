@@ -19,3 +19,4 @@ world_host
 iris
 embeddium
 oculus
+shatterpoint    # lee en el servidor su configuracion de jugador y lo tumba cuando una criatura recibe dano
