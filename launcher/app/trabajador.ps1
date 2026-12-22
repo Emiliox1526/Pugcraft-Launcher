@@ -326,6 +326,8 @@ function Initialize-Freesm {
         LowMemWarning = 'false'
         # sin el asistente de primera vez (preguntaba si descargar Java y se quedaba escondido esperando)
         UserAskedAboutAutomaticJavaDownload = 'true'
+        # datos de versiones del juego desde el servidor del modpack, si los publica (no depende de meta.freesmlauncher.org)
+        MetaURLOverride = $(try { $null = Get-Web "$Servidor/meta/index.json" 10000; "$Servidor/meta/" } catch { '' })
     })
     Set-IniKeys (Join-Path $FreesmDir 'prismlauncher_update.cfg') ([ordered]@{ auto_check = 'false' })
 }

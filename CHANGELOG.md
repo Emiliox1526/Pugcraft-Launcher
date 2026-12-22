@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.3
+
+**Jugadores**
+
+- El juego ya no depende de meta.freesmlauncher.org para abrirse: en modo local, cada publicación deja junto al modpack una copia de los datos de versiones de Minecraft, NeoForge y LWJGL, y el launcher los lee de ahí. Si la copia no está, se usa el servidor de Freesm como antes.
+
 ## 1.7.2
 
 **Jugadores**

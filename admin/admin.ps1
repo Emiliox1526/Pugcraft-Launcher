@@ -867,6 +867,7 @@ function Invoke-Publicar {
 
     Set-Tarea 'Subiendo los cambios' 25
     if ($cfg.Mode -eq 'local') {
+        Publish-Meta $cfg
         Publish-Local $cfg $scan $diff $stage
     } else {
         $upload = @()
@@ -948,10 +949,44 @@ function Invoke-Resubir {
     Say 'Listo. En la próxima publicación se sube todo otra vez.'
 }
 
+# Copia de los datos de versiones que Freesm baja de meta.freesmlauncher.org (solo Minecraft, NeoForge y LWJGL
+# de este modpack). Los jugadores los leen de aqui: si ese servidor esta caido o no llega desde su red,
+# el juego se abre igual. Solo en modo local; si falla, los jugadores siguen usando el servidor de Freesm.
+function Publish-Meta($cfg) {
+    if ($cfg.Mode -ne 'local' -or -not $cfg.LocalDir) { return }
+    $base = 'https://meta.freesmlauncher.org/v1/'
+    $dest = Join-Path ([System.IO.Path]::GetFullPath($cfg.LocalDir)) 'meta'
+    $tmp = "$dest.nuevo"
+    try {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+        $wc = New-Object System.Net.WebClient; $wc.Headers['User-Agent'] = 'Pugcraft-Launcher'
+        $bajar = {
+            param($rel)
+            $b = $wc.DownloadData($base + $rel)
+            $f = Join-Path $tmp $rel.Replace('/', '\')
+            [System.IO.Directory]::CreateDirectory((Split-Path -Parent $f)) | Out-Null
+            [System.IO.File]::WriteAllBytes($f, $b)
+            [System.Text.Encoding]::UTF8.GetString($b)
+        }
+        $null = & $bajar 'index.json'
+        foreach ($u in 'net.minecraft', 'net.neoforged', 'org.lwjgl3') { $null = & $bajar "$u/index.json" }
+        $mc = (& $bajar "net.minecraft/$($cfg.Minecraft).json") | ConvertFrom-Json
+        $null = & $bajar "net.neoforged/$($cfg.NeoForge).json"
+        foreach ($r in @($mc.requires)) { if ($r.uid -eq 'org.lwjgl3' -and $r.suggests) { $null = & $bajar "org.lwjgl3/$($r.suggests).json" } }
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+        Move-Item -LiteralPath $tmp -Destination $dest
+        Say 'Datos de versiones del juego copiados para los jugadores.'
+    } catch {
+        Say "No se pudieron copiar los datos de versiones del juego ($($_.Exception.Message)). Los jugadores usarán los de Freesm." 'Yellow'
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Invoke-Launcher {
     $script:TareaNombre = 'launcher'
     $cfg = Get-Config
     if ($cfg.Mode -eq 'local') { if (-not $cfg.LocalDir) { throw 'El modo local no está configurado.' } } else { Assert-Vps $cfg }
+    Publish-Meta $cfg
     Publish-Launcher $cfg
 }
 
