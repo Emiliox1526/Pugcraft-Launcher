@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.0
+
+**Servidor de Minecraft**
+
+- El servidor funciona también en Linux y en paneles como Crafty (`pugcraft-servidor.py`, con Python 3). Si el panel no deja cambiar el comando de arranque, un `vanilla.jar` de Pugcraft abre el servidor de NeoForge en su lugar. Si falta Java 21 en Linux, se descarga solo.
+
 ## 1.6.6
 
 **Jugadores**

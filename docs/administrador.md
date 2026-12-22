@@ -130,3 +130,7 @@ Descarga el nuevo `Pugcraft-Admin` de GitHub, cierra el panel y copia el conteni
 
 - El servidor de Minecraft en el VPS, que usará este mismo pack.
 - Cuentas no premium con contraseña: un servidor de autenticación como Drasl, que Freesm soporta.
+
+### En Linux o en un panel como Crafty
+
+`servidor/pugcraft-servidor.py` hace lo mismo que `iniciar.ps1` en cualquier sistema con Python 3: `python3 pugcraft-servidor.py`. Si el panel solo deja arrancar `java -jar vanilla.jar`, compila `servidor/arranque/Arranque.java` como `vanilla.jar` y ponlo en la carpeta del servidor: abre `pugcraft-servidor.py` (o NeoForge directamente si no hay Python) y le pasa la consola del panel. La memoria del servidor se fija en `user_jvm_args.txt` (por ejemplo `-Xmx5G`), no en el comando del panel.
