@@ -8,7 +8,7 @@
 
 **Servidor de Minecraft**
 
-- Fuera del servidor: Shatterpoint (lo tumbaba cada vez que una criatura recibía daño) y 12 mods que solo hacen algo en el juego del jugador.
+- Fuera del servidor: Shatterpoint (lo tumbaba cada vez que una criatura recibía daño).
 
 ## 1.7.0
 
