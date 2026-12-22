@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.7.1
+
+**Administrador**
+
+- En modo local con una dirección pública delante (por ejemplo Tailscale Funnel), el launcher del administrador también enciende solo el servidor de descargas de este PC.
+
+**Servidor de Minecraft**
+
+- Fuera del servidor: Shatterpoint (lo tumbaba cada vez que una criatura recibía daño) y 12 mods que solo hacen algo en el juego del jugador.
+
 ## 1.7.0
 
 **Servidor de Minecraft**

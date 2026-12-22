@@ -82,6 +82,12 @@ function Test-PuertoLocal([int]$p) {
 }
 
 function Start-ServidorPrueba {
+    # modo local con una direccion publica delante (p. ej. Tailscale Funnel): el servidor de 127.0.0.1:8080 tambien hace falta
+    if ($script:PuertoLocal -eq 0 -and -not $script:MiradoModo) {
+        $script:MiradoModo = $true
+        $ad = Get-AdminRuta
+        if ($ad) { $ac = Read-JsonSafe (Join-Path $ad 'admin-config.json'); if ($ac -and $ac.Mode -eq 'local') { $script:PuertoLocal = 8080 } }
+    }
     if ($script:PuertoLocal -le 0 -or ((Get-Date) - $script:EncendidoT0).TotalSeconds -lt 20) { return }
     $script:EncendidoT0 = Get-Date
     $dir = Get-AdminRuta
@@ -421,7 +427,7 @@ function Initialize-Acceso {
 }
 
 Initialize-Acceso
-if ($script:PuertoLocal -gt 0) { Start-ServidorPrueba }
+Start-ServidorPrueba
 $token = New-PugToken
 $srv = New-PugListener $PuertoBase
 $url = "http://127.0.0.1:$($srv.Port)/"

@@ -20,3 +20,16 @@ iris
 embeddium
 oculus
 shatterpoint    # lee en el servidor su configuracion de jugador y lo tumba cuando una criatura recibe dano
+# Revisados a mano (solo hacen algo en el juego del jugador y ningun mod del servidor los necesita)
+cider_armor
+cider_hud
+worldplaytime
+fancymenu
+konkrete
+melody
+modernfog
+coolrain
+yosbr
+toomanyrecipeviewers
+emi
+inline
