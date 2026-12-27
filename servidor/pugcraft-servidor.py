@@ -157,7 +157,9 @@ def actualizar_sin_uso():
     """Mods que segun su pagina de Modrinth no hacen nada en un servidor (graficos, menus, sonidos...)."""
     global sin_uso
     sin_uso = set()
-    if conf.get('todosLosMods'):
+    # por defecto el servidor lleva los mismos mods que el juego de los jugadores: quitar los que Modrinth marca
+    # como "solo cliente" dejaba al servidor sin piezas que el juego espera (canales, ranuras de Curios...)
+    if conf.get('todosLosMods') or not conf.get('quitarModsDeCliente'):
         return
     cache = leer_json(LADOS) or {}
     por_hash = {}

@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.10
+
+**Servidor de Minecraft**
+
+- El servidor lleva los mismos mods que el juego de los jugadores. Ya no quita los que Modrinth marca como «solo cliente»: eso dejaba al servidor sin piezas que el juego espera y causaba desconexiones y clics que no funcionaban. Solo se apartan los de `solo-cliente.txt` y los que de verdad no le dejan arrancar (eso sigue siendo automático). Quien prefiera el comportamiento anterior puede poner `"quitarModsDeCliente": true` en `servidor.json`.
+
 ## 1.7.9
 
 **Servidor de Minecraft**

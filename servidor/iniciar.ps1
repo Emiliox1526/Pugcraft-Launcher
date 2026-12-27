@@ -82,7 +82,8 @@ $script:SinUso = @{}
 function Update-SinUso {
     $script:SinUso = @{}
     $cfg = Read-Json (Join-Path $Raiz 'servidor.json')
-    if ($cfg -and $cfg.todosLosMods) { return }
+    # por defecto el servidor lleva los mismos mods que el juego de los jugadores (ver pugcraft-servidor.py)
+    if (-not $cfg -or $cfg.todosLosMods -or -not $cfg.quitarModsDeCliente) { return }
     $cachePath = Join-Path $Raiz 'modrinth-lados.json'
     $cache = @{}
     $c = Read-Json $cachePath
