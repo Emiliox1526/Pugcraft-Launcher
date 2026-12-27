@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.12
+
+**Servidor de Minecraft**
+
+- Si el chat de voz está configurado en el puerto del juego (o en -1), el servidor lo pasa solo al 24454: en ese puerto choca con Sable y Java se cerraba nada más arrancar.
+
 ## 1.7.11
 
 **Servidor de Minecraft**

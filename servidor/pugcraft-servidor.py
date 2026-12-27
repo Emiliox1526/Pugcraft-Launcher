@@ -358,6 +358,27 @@ def preparar_propiedades():
     guardar_json(ESTADO, e)
 
 
+def arreglar_puerto_voz():
+    """Simple Voice Chat y Sable usan los dos UDP: si el chat de voz va al puerto del juego (o -1, que es lo mismo),
+    choca con Sable y Java se cierra nada mas arrancar. Se le da su puerto propio, 24454."""
+    v = os.path.join(RAIZ, 'config', 'voicechat', 'voicechat-server.properties')
+    if not os.path.exists(v):
+        return
+    juego = '25565'
+    sp = os.path.join(RAIZ, 'server.properties')
+    if os.path.exists(sp):
+        m = re.search(r'(?m)^server-port=(\d+)', open(sp, encoding='utf-8', errors='ignore').read())
+        if m:
+            juego = m.group(1)
+    t = open(v, encoding='utf-8', errors='ignore').read()
+    m = re.search(r'(?m)^port=(-?\d+)\s*$', t)
+    if m and m.group(1) in ('-1', juego):
+        nuevo = '24454' if juego != '24454' else '24455'
+        with open(v, 'w', encoding='utf-8') as f:
+            f.write(t[:m.start()] + 'port=' + nuevo + t[m.end():])
+        say('El chat de voz usaba el puerto del juego (%s), que ya usa Sable; ahora usa el %s (UDP).' % (juego, nuevo))
+
+
 # ---------------------------------------------------------------- mods de jugador que tumban el arranque
 def mods_que_fallan(desde):
     ids = set()
@@ -407,6 +428,7 @@ def principal():
         if not args or not os.path.exists(args):
             sys.exit('Falta NeoForge. Revisa la dirección del modpack en servidor.json.')
         preparar_propiedades()
+        arreglar_puerto_voz()
         if not os.path.exists(os.path.join(RAIZ, 'user_jvm_args.txt')):
             with open(os.path.join(RAIZ, 'user_jvm_args.txt'), 'w') as f:
                 f.write('-Xmx%s\n' % conf.get('memoria', '5G'))
