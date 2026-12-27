@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.11
+
+**Servidor de Minecraft**
+
+- Se vuelve a apartar del servidor lo que Modrinth marca como «solo cliente» (gráficos, menús, sonidos), porque con los 339 mods el servidor de Crafty se quedaba sin memoria y se cerraba nada más arrancar. Siguen quedándose los que abren un canal de red (como Loot Journal), que son los que el juego exige. Con `"todosLosMods": true` en `servidor.json` se llevan todos.
+
 ## 1.7.10
 
 **Servidor de Minecraft**
