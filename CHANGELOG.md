@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.15
+
+**Administrador**
+
+- El servidor de descargas atiende a varios jugadores a la vez. Antes, una descarga atascada (un jugador con mala conexión) lo dejaba colgado y a los demás les salía "No se pudo conectar con el servidor".
+
 ## 1.7.14
 
 **Launcher**

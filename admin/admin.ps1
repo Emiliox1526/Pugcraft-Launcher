@@ -711,20 +711,53 @@ function Invoke-Servir {
     $root = [System.IO.Path]::GetFullPath($root) + '\'
     $l = New-Object System.Net.HttpListener
     $l.Prefixes.Add("http://127.0.0.1:$Puerto/")
+    # una descarga atascada (un jugador con mala conexion) no debe dejar esperando a los demas: Windows corta
+    # a quien no recibe nada en 2 minutos y cada descarga va en su propio hilo
+    $l.TimeoutManager.IdleConnection = [TimeSpan]::FromSeconds(120)
+    $l.TimeoutManager.HeaderWait = [TimeSpan]::FromSeconds(30)
     try { $l.Start() } catch { throw "No pude abrir el puerto $Puerto. Puede que ya esté encendido." }
     Say "Servidor de prueba encendido en el puerto $Puerto. Ctrl+C para cerrar." 'Green'
-    while ($l.IsListening) {
-        try { $ctx = $l.GetContext() } catch { break }
-        $res = $ctx.Response
-        try {
-            $path = [System.IO.Path]::GetFullPath($root + $ctx.Request.Url.LocalPath.TrimStart('/').Replace('/', '\'))
-            if (-not $path.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) -or -not [System.IO.File]::Exists($path)) { $res.StatusCode = 404 }
-            else {
-                $fs = [System.IO.File]::OpenRead($path)
-                try { $res.ContentType = 'application/octet-stream'; $res.ContentLength64 = $fs.Length; $fs.CopyTo($res.OutputStream) } finally { $fs.Dispose() }
+    $atender = {
+        param($l, $root)
+        while ($l.IsListening) {
+            try { $ctx = $l.GetContext() } catch { break }
+            $res = $ctx.Response
+            try {
+                $path = [System.IO.Path]::GetFullPath($root + $ctx.Request.Url.LocalPath.TrimStart('/').Replace('/', '\'))
+                if (-not $path.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) -or -not [System.IO.File]::Exists($path)) { $res.StatusCode = 404 }
+                else {
+                    $fs = New-Object System.IO.FileStream($path, 'Open', 'Read', 'ReadWrite, Delete')
+                    try { $res.ContentType = 'application/octet-stream'; $res.ContentLength64 = $fs.Length; $fs.CopyTo($res.OutputStream) } finally { $fs.Dispose() }
+                }
+            } catch { try { $res.StatusCode = 500 } catch { } }
+            finally { try { $res.Close() } catch { try { $res.Abort() } catch { } } }
+        }
+    }
+    $hilos = 16
+    $pool = [runspacefactory]::CreateRunspacePool(1, $hilos)
+    $pool.Open()
+    $tareas = @(for ($k = 0; $k -lt $hilos; $k++) {
+        $ps = [powershell]::Create(); $ps.RunspacePool = $pool
+        [void]$ps.AddScript($atender).AddArgument($l).AddArgument($root)
+        [pscustomobject]@{ ps = $ps; h = $ps.BeginInvoke() }
+    })
+    try {
+        while ($l.IsListening) {
+            Start-Sleep -Seconds 5
+            # si un hilo terminara por un error, se abre otro
+            foreach ($t in $tareas) {
+                if ($t.h.IsCompleted -and $l.IsListening) {
+                    try { $t.ps.EndInvoke($t.h) } catch { }
+                    $t.ps.Commands.Clear()
+                    [void]$t.ps.AddScript($atender).AddArgument($l).AddArgument($root)
+                    $t.h = $t.ps.BeginInvoke()
+                }
             }
-        } catch { try { $res.StatusCode = 500 } catch { } }
-        finally { try { $res.Close() } catch { } }
+        }
+    } finally {
+        try { $l.Stop() } catch { }
+        foreach ($t in $tareas) { try { $t.ps.Dispose() } catch { } }
+        $pool.Dispose()
     }
 }
 
