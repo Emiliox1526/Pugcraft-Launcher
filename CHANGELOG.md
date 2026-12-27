@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.13
+
+**Servidor de Minecraft**
+
+- Chat de voz sin abrir puertos: con `"playit": true` en `servidor.json`, el servidor de Linux abre solo un túnel gratis de playit.gg hacia el chat de voz. La primera vez muestra en la consola un enlace para enlazarlo con tu cuenta de playit.gg; la clave se queda en el servidor.
+
 ## 1.7.12
 
 **Servidor de Minecraft**

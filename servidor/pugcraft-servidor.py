@@ -379,6 +379,146 @@ def arreglar_puerto_voz():
         say('El chat de voz usaba el puerto del juego (%s), que ya usa Sable; ahora usa el %s (UDP).' % (juego, nuevo))
 
 
+# ---------------------------------------------------------------- playit.gg: chat de voz sin abrir puertos
+# Con "playit": true en servidor.json se abre un tunel gratis de playit.gg hacia el chat de voz (UDP 24454), para
+# cuando no puedes abrir puertos en el router ni en Docker. La primera vez sale en la consola un enlace: lo abres,
+# inicias sesion en playit.gg y apruebas el programa. Su clave queda solo en playit/secreto.toml de este servidor.
+PLAYIT_VER = '2.1.1'
+PLAYIT_SHA = {
+    'playit-linux-amd64': 'b7ec3d5894257881b47b0955f67c5e23961338c934e5fdbbabfe44ad9330eb09',
+    'playit-cli-linux-amd64': '10d8dfae6868c3915d8c01472235b80d77e1f53c42efe79064a550de53a2ca4c',
+    'playit-linux-aarch64': '99e3ad83e8c84976be530cd16f08edf952319cb4f3a3e84d2a2117e689c6373f',
+    'playit-cli-linux-aarch64': '52560eb02b4bb3abd46f28290495dab76e5fdf21b0d9feb711f82492b5f46e96',
+}
+PLAYIT_DIR = os.path.join(RAIZ, 'playit')
+playit_proc = {}
+
+
+def playit_binario(nombre):
+    """Baja el programa oficial de playit (GitHub) si falta y comprueba su huella. Devuelve una ruta ejecutable."""
+    os.makedirs(PLAYIT_DIR, exist_ok=True)
+    dest = os.path.join(PLAYIT_DIR, nombre)
+    if not (os.path.exists(dest) and sha_archivo(dest) == PLAYIT_SHA[nombre]):
+        b = bajar('https://github.com/playit-cloud/playit-agent/releases/download/v%s/%s' % (PLAYIT_VER, nombre), 300)
+        if sha256(b) != PLAYIT_SHA[nombre]:
+            raise Exception('la descarga de %s no coincide con la oficial' % nombre)
+        with open(dest + '.tmp', 'wb') as f:
+            f.write(b)
+        os.replace(dest + '.tmp', dest)
+    os.chmod(dest, 0o755)
+    try:
+        subprocess.run([dest, '--version'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        return dest
+    except OSError:
+        # la carpeta del servidor no deja ejecutar programas: se usa una copia en /tmp
+        tmp = os.path.join('/tmp', 'pugcraft-' + nombre)
+        shutil.copyfile(dest, tmp)
+        os.chmod(tmp, 0o755)
+        return tmp
+
+
+def playit_reclamar(cli, secreto):
+    """Primera vez: enlaza este servidor con la cuenta de playit.gg. La clave se guarda sin mostrarse."""
+    while True:
+        codigo = subprocess.run([cli, 'claim', 'generate'], capture_output=True, text=True, timeout=30).stdout.strip()
+        codigo = re.sub(r'[^0-9a-f]', '', codigo)
+        q = subprocess.Popen([cli, 'claim', 'exchange', codigo], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL, text=True)
+        avisado = False
+        ultima = ''
+        for linea in q.stdout:
+            linea = linea.strip()
+            if not linea:
+                continue
+            if 'playit.gg/claim/' in linea and not avisado:
+                avisado = True
+                say('Chat de voz: abre este enlace, inicia sesión en playit.gg (gratis) y aprueba el programa: '
+                    'https://playit.gg/claim/%s' % codigo)
+            ultima = linea
+        q.wait()
+        if q.returncode == 0 and re.fullmatch(r'[0-9a-f]{16,}', ultima):
+            fd = os.open(secreto + '.tmp', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, 'w') as f:
+                f.write('secret_key = "%s"\n' % ultima)
+            os.replace(secreto + '.tmp', secreto)
+            say('playit.gg enlazado. Falta crear en playit.gg el túnel «Simple Voice Chat» hacia 127.0.0.1, puerto 24454.')
+            return
+        say('No se aprobó playit.gg. Se pide otro enlace en 1 minuto.')
+        time.sleep(60)
+
+
+def playit_parar():
+    q = playit_proc.get('p')
+    if q and q.poll() is None:
+        q.terminate()
+        try:
+            q.wait(10)
+        except Exception:
+            q.kill()
+
+
+def playit_hilo():
+    try:
+        maq = os.uname().machine
+        arq = 'amd64' if maq in ('x86_64', 'amd64') else 'aarch64' if maq in ('aarch64', 'arm64') else ''
+        if not arq:
+            say('playit.gg: este servidor (%s) no está soportado; el chat de voz sigue sin túnel.' % maq)
+            return
+        daemon = playit_binario('playit-linux-' + arq)
+        secreto = os.path.join(PLAYIT_DIR, 'secreto.toml')
+        if not os.path.exists(secreto):
+            playit_reclamar(playit_binario('playit-cli-linux-' + arq), secreto)
+        # un playit que quedara abierto de un arranque anterior usaria la misma clave dos veces
+        pidf = os.path.join(PLAYIT_DIR, 'playit.pid')
+        try:
+            viejo = int(open(pidf).read().strip())
+            if 'playit' in open('/proc/%d/cmdline' % viejo, 'rb').read().decode(errors='ignore'):
+                os.kill(viejo, 15)
+                time.sleep(2)
+        except Exception:
+            pass
+        while True:
+            log = open(os.path.join(PLAYIT_DIR, 'salida.txt'), 'w')
+            q = subprocess.Popen([daemon, '--secret-path', secreto, '--platform-docker',
+                                  '--socket-path', '/tmp/pugcraft-playit.sock',
+                                  '--log-path', os.path.join(PLAYIT_DIR, 'playit.log')],
+                                 stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=PLAYIT_DIR)
+            playit_proc['p'] = q
+            with open(pidf, 'w') as f:
+                f.write(str(q.pid))
+            say('playit.gg abierto: el chat de voz llega por el túnel.')
+            t0 = time.time()
+            q.wait()
+            log.close()
+            if playit_proc.get('fin'):
+                return
+            say('playit.gg se cerró (código %s). Se vuelve a abrir en %d segundos.' % (q.returncode, 10 if time.time() - t0 > 60 else 60))
+            time.sleep(10 if time.time() - t0 > 60 else 60)
+    except Exception as e:
+        say('playit.gg no se pudo abrir (%s). El servidor sigue sin el túnel del chat de voz.' % e)
+
+
+def playit_iniciar():
+    if WIN or not conf.get('playit'):
+        return
+    import atexit, signal
+    atexit.register(playit_parar)
+    previo = signal.getsignal(signal.SIGTERM)
+
+    def al_terminar(s, f):
+        # Crafty apaga con SIGTERM: playit se cierra tambien y luego se sigue como antes
+        playit_proc['fin'] = True
+        playit_parar()
+        if callable(previo):
+            previo(s, f)
+        else:
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+            os.kill(os.getpid(), signal.SIGTERM)
+
+    signal.signal(signal.SIGTERM, al_terminar)
+    threading.Thread(target=playit_hilo, daemon=True).start()
+
+
 # ---------------------------------------------------------------- mods de jugador que tumban el arranque
 def mods_que_fallan(desde):
     ids = set()
@@ -414,6 +554,8 @@ def principal():
     version = ''
     intentos = 0
     caidas = []
+    if not solo:
+        playit_iniciar()
     while True:
         try:
             version = sincronizar()
