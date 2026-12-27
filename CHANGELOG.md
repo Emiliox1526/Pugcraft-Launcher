@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.5
+
+**Jugadores**
+
+- Nueva portada en la pestaña Jugar: el dibujo «Reunión Anual 2» de la comunidad, entero y sin recortar.
+
 ## 1.7.4
 
 **Jugadores**

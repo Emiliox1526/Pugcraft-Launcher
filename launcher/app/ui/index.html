@@ -55,7 +55,10 @@
 .hoja::-webkit-scrollbar, .pagina::-webkit-scrollbar { width: 12px; }
 .hoja::-webkit-scrollbar-track, .pagina::-webkit-scrollbar-track { background: #17181a; }
 .hoja::-webkit-scrollbar-thumb, .pagina::-webkit-scrollbar-thumb { background: var(--medio); border: 3px solid #17181a; }
-.portada { height: max(300px, calc(100vh - 270px)); position: relative; overflow: hidden; background: linear-gradient(#a3a6ac, #8a8d93 78%, #6d7076 78%, #5c5f65); }
+.portada { height: max(300px, calc(100vh - 270px)); position: relative; overflow: hidden; background: #2b2d31; }
+/* el dibujo entero, sin recortar, sobre una copia suya borrosa que llena los lados */
+.portada::before { content: ""; position: absolute; inset: -40px; background: url(portada-fondo.webp) center/cover no-repeat; filter: blur(22px) brightness(.7) saturate(1.1); }
+.portada .arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(0,0,0,.45)); pointer-events: none; }
 .logo { position: absolute; left: 50%; right: 3%; top: 27%; text-align: center; font: 900 min(130px, 7.4vw)/1 var(--texto); letter-spacing: -.02em; color: #fff; pointer-events: none;
   text-shadow: 0 2px 0 #c9cbcf, 0 4px 0 #a5a8ae, 0 6px 0 #7c8087, 0 8px 0 #55585e, 0 14px 22px rgba(0,0,0,.45); }
 .pug { position: absolute; left: 5%; bottom: 5%; height: 84%; max-height: 433px; filter: drop-shadow(0 10px 7px rgba(0,0,0,.5)); pointer-events: none; }
@@ -175,8 +178,7 @@
 
       <div class="hoja" id="h-jugar">
         <div class="portada">
-          <strong class="logo">Pugcraft</strong>
-          <img class="pug" src="pug.webp" alt="">
+          <img class="arte" src="portada.webp" alt="Reunión Anual 2: la comunidad de Pugcraft en la playa">
           <div class="globo" id="anuncio" role="status" hidden><span id="anuncioTxt"></span><button type="button" id="cerrarAnuncio" aria-label="Cerrar el anuncio">x</button></div>
         </div>
         <div class="mando">
