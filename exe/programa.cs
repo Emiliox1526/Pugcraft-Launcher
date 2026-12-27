@@ -1,8 +1,8 @@
 ﻿// Programa de arranque de Pugcraft. De aqui salen los dos .exe (ver compilar.ps1):
 //   Administrador.exe   abre admin\panel.ps1. Con "consola" abre el menu de texto.
-//   Pugcraft.exe    abre arranque.ps1. Si lleva el launcher pegado al final (asi se reparte a los
-//                       jugadores), primero lo instala en %LOCALAPPDATA%\Pugcraft\launcher.
-// Formato del final del archivo: [zip][largo del zip, 8 bytes][PUGCRAFT]. Lo crea New-ProgramaJugador.
+//   Pugcraft.exe    abre arranque.ps1. Si lleva el launcher dentro (recurso carga.zip, asi se reparte a
+//                       los jugadores), primero lo instala en %LOCALAPPDATA%\Pugcraft\launcher.
+// El recurso lo mete compilar.ps1 -Carga, que usa New-ProgramaJugador.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -32,7 +32,7 @@ static class Programa
                 return Abrir(Path.Combine(dir, @"admin\admin.ps1"), "", true, false);
             return Abrir(Path.Combine(dir, @"admin\panel.ps1"), "", false, false);
 #else
-            byte[] carga = LeerCarga(yo);
+            byte[] carga = LeerCarga();
             if (carga != null) dir = Instalar(yo, carga);
             // -SoloActualizar: instala y actualiza el launcher sin abrir la ventana (lo usa la prueba)
             bool solo = args.Length > 0 && args[0].Equals("-SoloActualizar", StringComparison.OrdinalIgnoreCase);
@@ -65,18 +65,14 @@ static class Programa
     }
 
 #if !ADMIN
-    static byte[] LeerCarga(string exe)
+    static byte[] LeerCarga()
     {
-        using (var f = new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-        using (var r = new BinaryReader(f))
+        using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("carga.zip"))
         {
-            if (f.Length < 16) return null;
-            f.Position = f.Length - 16;
-            long largo = r.ReadInt64();
-            if (Encoding.ASCII.GetString(r.ReadBytes(8)) != "PUGCRAFT") return null;
-            if (largo <= 0 || largo > f.Length - 16) throw new InvalidDataException("El archivo está dañado. Vuelve a descargarlo.");
-            f.Position = f.Length - 16 - largo;
-            return r.ReadBytes((int)largo);
+            if (s == null) return null;
+            var m = new MemoryStream();
+            s.CopyTo(m);
+            return m.ToArray();
         }
     }
 

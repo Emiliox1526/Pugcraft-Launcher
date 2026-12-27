@@ -24,7 +24,8 @@ function Copy-Lista($lista, [string]$quitar, [string]$destino) {
 }
 
 $admin = Join-Path $stage 'Pugcraft-Admin'
-Copy-Lista ($archivos | Where-Object { $_ -notmatch '^(\.|exe/|docs/.*\.(png|jpg))' }) '' $admin
+# exe/ va dentro: New-ProgramaJugador compila con ella el .exe para los amigos
+Copy-Lista ($archivos | Where-Object { $_ -notmatch '^(\.|docs/.*\.(png|jpg))' }) '' $admin
 & (Join-Path $Raiz 'exe\compilar.ps1') -Version $Version -Destino $admin
 [System.IO.File]::WriteAllText((Join-Path $admin 'VERSION.txt'), $Version)
 . (Join-Path $admin 'launcher\app\servidor.ps1')

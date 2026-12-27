@@ -269,9 +269,23 @@ function New-ProgramaJugador([string]$Carpeta, [string]$Url, [string]$Salida) {
         try { $es.Write($lista[$n], 0, $lista[$n].Length) } finally { $es.Dispose() }
     }
     $za.Dispose()
-    $zip = $mem.ToArray()
-    $fs = [System.IO.File]::Create($Salida)
+    # el launcher va dentro del .exe como recurso de .NET (no pegado al final): se compila de nuevo con el
+    # compilador que trae Windows, y el .exe lleva nombre, version y descripcion como cualquier programa
+    $raizPaquete = Split-Path -Parent (Resolve-Path -LiteralPath $Carpeta).ProviderPath
+    $compilar = Join-Path $raizPaquete 'exe\compilar.ps1'
+    if (-not (Test-Path -LiteralPath $compilar)) { throw "Falta $compilar. Vuelve a descargar Pugcraft-Admin.zip." }
+    $version = '0.0.0'
+    $vf = Join-Path $raizPaquete 'VERSION.txt'
+    if (Test-Path -LiteralPath $vf) { $version = ([System.IO.File]::ReadAllText($vf)).Trim() }
+    else {
+        $cl = Join-Path $raizPaquete 'CHANGELOG.md'
+        if (Test-Path -LiteralPath $cl) { $m = [regex]::Match([System.IO.File]::ReadAllText($cl), '(?m)^## (\d+\.\d+\.\d+)'); if ($m.Success) { $version = $m.Groups[1].Value } }
+    }
+    $tmpZip = Join-Path ([System.IO.Path]::GetTempPath()) ('pugcraft-carga-' + [guid]::NewGuid().ToString('N') + '.zip')
+    [System.IO.File]::WriteAllBytes($tmpZip, $mem.ToArray())
     try {
-        foreach ($b in [System.IO.File]::ReadAllBytes($base), $zip, [BitConverter]::GetBytes([long]$zip.Length), [System.Text.Encoding]::ASCII.GetBytes('PUGCRAFT')) { $fs.Write($b, 0, $b.Length) }
-    } finally { $fs.Dispose() }
+        $sal = [System.IO.Path]::GetFullPath($Salida)
+        & $compilar -Version $version -Carga $tmpZip -Salida $sal | Out-Null
+        if (-not (Test-Path -LiteralPath $sal)) { throw "No se pudo crear $sal" }
+    } finally { Remove-Item -LiteralPath $tmpZip -Force -ErrorAction SilentlyContinue }
 }

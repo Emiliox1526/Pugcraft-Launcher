@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.14
+
+**Launcher**
+
+- `Pugcraft.exe` lleva ahora el launcher dentro como recurso normal de .NET, no pegado al final del archivo, que es lo que más hacía desconfiar a los antivirus. También lleva nombre, descripción, empresa y versión en Propiedades > Detalles.
+
 ## 1.7.13
 
 **Servidor de Minecraft**
