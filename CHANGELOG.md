@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.6
+
+**Jugadores**
+
+- Las notas de versión son ahora una línea de tiempo: fecha, título, etiquetas con cuántos mods entran, se actualizan o salen, y la lista de mods al desplegar.
+
 ## 1.7.5
 
 **Jugadores**

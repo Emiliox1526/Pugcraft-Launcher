@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -89,6 +89,28 @@
 .tarjeta p { margin: 10px 0 0; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* mods, capturas, notas y paginas */
+/* notas de version: linea de tiempo, la fecha a la izquierda y cada version en un punto */
+.linea { list-style: none; margin: 0; padding: 0; }
+.linea li { display: grid; grid-template-columns: 64px 28px minmax(0, 1fr); column-gap: 12px; }
+.linea .dia { padding-top: 3px; text-align: right; font-weight: 700; font-size: 13.5px; color: var(--claro); line-height: 1.3; }
+.linea .dia small { display: block; font-weight: 400; font-size: 12px; }
+.linea .eje { position: relative; }
+.linea .eje::before { content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 2px; background: var(--relieve); }
+.linea li:first-child .eje::before { top: 10px; } .linea li:last-child .eje::before { bottom: auto; height: 10px; }
+.linea .eje::after { content: ""; position: absolute; left: 6px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--fondo); border: 2px solid var(--medio); box-shadow: 0 0 0 4px var(--fondo); }
+.linea li:first-child .eje::after { border-color: var(--hoja); background: var(--hoja); }
+.linea .cuerpo { padding-bottom: 26px; min-width: 0; }
+.linea h3 { margin: 0 0 5px; color: var(--tinta); font-size: 17.5px; }
+.linea .cuerpo > p { margin: 0 0 8px; color: var(--tinta-2); white-space: pre-line; max-width: 68ch; user-select: text; }
+.linea .etiquetas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.chip { border-radius: 999px; padding: 1px 10px 2px; font-size: 13px; font-weight: 600; }
+.chip.nuevo { background: #2f4a28; color: #a6e48a; } .chip.act { background: #253f52; color: #9fd0f2; } .chip.fuera { background: #512c29; color: #ffb1a6; }
+.linea .ver { color: var(--tinta-2); font-size: 12.5px; }
+.linea details { margin-top: 8px; max-width: 68ch; }
+.linea summary { cursor: pointer; color: var(--tinta-2); font-size: 13px; width: max-content; }
+.linea summary:hover { color: var(--tinta); }
+.linea details p { margin: 6px 0 0; font-size: 13.5px; color: var(--claro); user-select: text; }
+.linea details p b { color: var(--tinta-2); font-weight: 600; }
 .interior { max-width: 900px; padding: 24px 26px 30px; }
 .buscar { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; }
 .buscar input { max-width: 340px; background-color: #17181a; }
@@ -439,6 +461,27 @@ function renderJugar() {
   $('#cancelar').hidden = !prep; $('#reparar2').hidden = !err; $('#informe2').hidden = !err;
 }
 
+// Una version del changelog: la primera linea es el titulo; "Mods nuevos/Actualizados/Quitados" pasan a etiquetas.
+function notaVersion(x) {
+  const listas = [], texto = [];
+  for (const l of String(x.mensaje || '').split('\n')) {
+    const m = l.match(/^(Mods nuevos|Actualizados|Quitados):\s*(.*?)\.?$/);
+    if (m) listas.push([m[1], m[2].split(/,\s*/).filter(Boolean)]); else if (l.trim()) texto.push(l.replace(/^[-*]\s*/, '').trim());
+  }
+  let titulo = texto.shift() || 'Mejoras y arreglos'; titulo = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+  const d = new Date(String(x.fecha || '').replace(' ', 'T'));
+  const dia = isNaN(d) ? esc(x.fecha || '') : esc(d.getDate() + ' ' + d.toLocaleDateString('es', { month: 'short' }).replace('.', '')) + '<small>' + d.getFullYear() + '</small>';
+  const clase = { 'Mods nuevos': 'nuevo', 'Actualizados': 'act', 'Quitados': 'fuera' };
+  const nombre = { 'Mods nuevos': (k) => k === 1 ? '1 mod nuevo' : k + ' mods nuevos', 'Actualizados': (k) => k + (k === 1 ? ' actualizado' : ' actualizados'), 'Quitados': (k) => k + (k === 1 ? ' quitado' : ' quitados') };
+  // la lista puede acabar en "X y 3 más"
+  const cuenta = (v) => { const m = (v[v.length - 1] || '').match(/ y (\d+) más$/); return v.length + (m ? +m[1] : 0); };
+  const chips = listas.map(([k, v]) => '<span class="chip ' + clase[k] + '">' + nombre[k](cuenta(v)) + '</span>').join('');
+  const detalle = listas.length ? '<details><summary>Ver qué mods cambian</summary>' + listas.map(([k, v]) => '<p><b>' + esc(k) + ':</b> ' + esc(v.join(', ')) + '</p>').join('') + '</details>' : '';
+  return '<li><div class="dia">' + dia + '</div><div class="eje"></div><div class="cuerpo"><h3>' + esc(titulo) + '</h3>' +
+    (texto.length ? '<p>' + esc(texto.join('\n')) + '</p>' : '') +
+    '<div class="etiquetas">' + chips + '<span class="ver">Versión ' + esc(x.version) + '</span></div>' + detalle + '</div></li>';
+}
+
 function renderNovedades() {
   const n = E.novedades || [], sin = E.servidorOk === false, firma = JSON.stringify([n, sin]);
   if (firma === novVista) return;
@@ -447,7 +490,7 @@ function renderNovedades() {
   const vacio = sin ? 'No se pudieron cargar las novedades. Se vuelve a intentar solo.' : 'Cuando salga una versión nueva, aquí verás qué cambió.';
   $('#tarjetas').innerHTML = n.length ? n.slice(0, 6).map(x => tarjeta('Versión ' + x.version, x.fecha, x.mensaje || 'Mejoras y arreglos.')).join('') : tarjeta(sin ? 'Sin conexión' : 'Aún no hay novedades', '', vacio);
   $('#notas').innerHTML = n.length
-    ? n.map((x) => '<div class="nov"><b>' + esc(x.version) + '</b><time>' + esc(fecha(x.fecha)) + '</time>' + (x.mensaje ? '<p>' + esc(x.mensaje) + '</p>' : '') + '</div>').join('')
+    ? '<ol class="linea">' + n.map(notaVersion).join('') + '</ol>'
     : '<p class="vacio">' + vacio + '</p>';
 }
 
