@@ -452,7 +452,18 @@ def principal():
                         f.write('%s    # apartado solo al fallar el %s\n' % (x, time.strftime('%Y-%m-%d')))
                 continue
             say('El servidor no llegó a arrancar. Mira la carpeta logs (o crash-reports).')
-            return 1
+            if not version or not conf.get('url'):
+                return 1
+            # suele ser un fallo del modpack (p. ej. falta una librería): en cuanto publiques otra versión, se vuelve a intentar solo
+            say('Cuando publiques una versión nueva del modpack, se actualiza y lo vuelve a intentar solo.')
+            while True:
+                time.sleep(60)
+                v = version_remota()
+                if v and v != version:
+                    say('Publicaste la versión %s. Se actualiza y se vuelve a intentar.' % v)
+                    break
+            intentos = 0
+            continue
         if apagado['usuario'] or p.returncode == 0:
             return 0
         # se cayo estando en marcha (crash o congelado): se vuelve a abrir solo, salvo que caiga sin parar
