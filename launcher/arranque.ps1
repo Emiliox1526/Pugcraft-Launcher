@@ -110,7 +110,15 @@ if (-not $tengo) {
     if ($responde) {
         . (Join-Path $App 'servidor.ps1')
         [void](Open-Ventana ([string]$a.url) 1200 780 (Join-Path $datos 'ventana'))
-        exit 0
+        # si justo se estaba cerrando (la ventana anterior se acababa de cerrar), se abre uno nuevo
+        $sigue = $true
+        for ($i = 0; $i -lt 30 -and $sigue; $i++) {
+            Start-Sleep -Milliseconds 500
+            try { $tengo = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
+            if ($tengo) { $sigue = $false }
+        }
+        if ($sigue) { exit 0 }
+        Start-Sleep -Milliseconds 300
     }
     $viejo = $null
     if ($a -and $a.pid) { $viejo = Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$a.pid)" -ErrorAction SilentlyContinue }
@@ -118,8 +126,8 @@ if (-not $tengo) {
         $viejo = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
             Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like "*$(Join-Path $Raiz 'arranque.ps1')*" } | Select-Object -First 1
     }
-    if ($viejo -and $viejo.CommandLine -match 'arranque\.ps1|launcher\.ps1') { Stop-Process -Id $viejo.ProcessId -Force -ErrorAction SilentlyContinue }
-    try { $tengo = $mutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
+    if (-not $tengo -and $viejo -and $viejo.CommandLine -match 'arranque\.ps1|launcher\.ps1') { Stop-Process -Id $viejo.ProcessId -Force -ErrorAction SilentlyContinue }
+    if (-not $tengo) { try { $tengo = $mutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $tengo = $true } }
     if (-not $tengo) { Show-Error 'Pugcraft ya está abierto, pero no responde. Reinicia el PC y vuelve a abrirlo.'; exit 1 }
 }
 try {

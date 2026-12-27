@@ -575,6 +575,7 @@ async function informe(ev) {
 }
 $('#informe').addEventListener('click', informe); $('#informe2').addEventListener('click', informe);
 
+api('latido').catch(() => {});
 setInterval(() => { api('latido').catch(() => {}); }, 4000);
 refrescar();
 </script>

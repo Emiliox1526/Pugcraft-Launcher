@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.7.4
+
+**Jugadores**
+
+- Al cerrar la ventana, el launcher ya se apaga (unos 12 segundos después). Antes se quedaba abierto y escondido, y a veces no dejaba volver a abrirlo.
+- Si vuelves a abrir Pugcraft justo cuando se está apagando, se abre uno nuevo en vez de quedarse sin ventana.
+
 ## 1.7.3
 
 **Jugadores**

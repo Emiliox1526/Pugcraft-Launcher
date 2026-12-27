@@ -436,13 +436,15 @@ if ($SinVentana) { Write-Host "URL=$url TOKEN=$token" }
 # para que abrir Pugcraft otra vez muestre esta ventana en vez de no hacer nada
 $AbiertoPath = Join-Path $Datos 'abierto.json'
 if ($DatosPropios -and -not $SinVentana) { try { Write-JsonAtomic $AbiertoPath @{ pid = $PID; url = $url } } catch { } }
-$ventana = $null; $inicio = Get-Date
+$ventana = $null; $script:VentanaT0 = Get-Date   # no "$inicio": dentro de Start-PugLoop ese nombre es su parametro -Inicio
 if (-not $SinVentana) { $ventana = Open-Ventana $url 1200 780 (Join-Path $Datos 'ventana') }
 
 $tick = {
     if ($SinVentana) { return }
-    $seg = ((Get-Date) - $inicio).TotalSeconds
-    $sinLatido = ((Get-Date) - $script:Latido).TotalSeconds
+    $seg = ((Get-Date) - $script:VentanaT0).TotalSeconds
+    $ultimo = $script:Latido
+    if ($script:UltimaPeticion -and $script:UltimaPeticion -gt $ultimo) { $ultimo = $script:UltimaPeticion }
+    $sinLatido = ((Get-Date) - $ultimo).TotalSeconds
     # la ventana avisa cada pocos segundos (algo menos si esta minimizada); sin avisos, ya no hay ventana
     if ($ventana -and $ventana.HasExited -and $seg -gt 8 -and $sinLatido -gt 15) { $script:PugStop = $true; return }
     if ($seg -gt 60 -and $sinLatido -gt 150) { $script:PugStop = $true }

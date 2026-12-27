@@ -75,6 +75,7 @@ function Start-PugLoop {
             if ($script:PugStop) { return }
         }
         $ctx = $task.Result
+        $script:UltimaPeticion = Get-Date   # cualquier peticion (tambien abrir la ventana otra vez) cuenta como senal de vida
         try {
             $req = $ctx.Request
             if ($hostOk -notcontains $req.Headers['Host']) {
