@@ -66,8 +66,10 @@ function Start-Descarga([string]$ruta) {
     $wc = New-Object System.Net.WebClient
     $wc.Encoding = [System.Text.Encoding]::UTF8
     $wc.Headers.Add('User-Agent', 'Pugcraft-Launcher')
+    $script:Clientes[$ruta] = @{ wc = $wc; t0 = Get-Date }
     $wc.DownloadStringTaskAsync([uri]("$Servidor/$ruta" + '?_=' + [DateTime]::UtcNow.Ticks))
 }
+$script:Clientes = @{}
 
 # Servidor de prueba del administrador (modo local, 127.0.0.1): si el launcher lo usa y esta apagado,
 # lo enciende el mismo, asi lo que se publica en el panel llega al launcher sin abrir el panel antes.
@@ -113,6 +115,15 @@ function Start-ServidorPrueba {
 function Update-Remoto {
     foreach ($k in @('pack', 'log', 'com')) {
         $t = $script:Tareas[$k]
+        # WebClient no tiene limite de espera: una descarga colgada (red caida al encender el PC, el tunel
+        # reconectando...) dejaba el launcher en "sin conexion" hasta cerrarlo. A los 20 s se da por fallida.
+        $ruta = @{ pack = 'pack.toml'; log = 'changelog.txt'; com = 'comunidad.json' }[$k]
+        if ($t -and -not $t.IsCompleted -and $script:Clientes[$ruta] -and ((Get-Date) - $script:Clientes[$ruta].t0).TotalSeconds -gt 20) {
+            try { $script:Clientes[$ruta].wc.CancelAsync() } catch { }
+            $script:Tareas[$k] = $null
+            if ($k -eq 'pack') { $script:ServidorOk = $false }
+            continue
+        }
         if ($t -and $t.IsCompleted) {
             $ok = (-not $t.IsFaulted) -and (-not $t.IsCanceled)
             if ($k -eq 'pack') {

@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.7
+
+**Jugadores**
+
+- Una consulta al servidor que se quedaba colgada (por ejemplo, al encender el PC sin red todavía) dejaba el launcher en «sin conexión» hasta cerrarlo. Ahora se da por fallida a los 20 segundos y se vuelve a intentar.
+
 ## 1.7.6
 
 **Jugadores**
