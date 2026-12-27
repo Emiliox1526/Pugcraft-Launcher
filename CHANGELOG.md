@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.8
+
+**Jugadores**
+
+- Jugar abre el juego mucho antes: si ya tienes la última versión del modpack, no se revisan los ~12.000 archivos uno a uno (Reparar sí lo hace), y el motor del juego ya no repite esa revisión al abrirse. En una prueba, de pulsar Jugar a abrirse Minecraft pasó de unos 3 minutos a 33 segundos.
+
 ## 1.7.7
 
 **Jugadores**

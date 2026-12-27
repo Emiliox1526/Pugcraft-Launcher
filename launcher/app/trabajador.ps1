@@ -336,10 +336,10 @@ function Initialize-Instancia($remoto) {
     New-Item -ItemType Directory -Force -Path $Mc | Out-Null
     $cfg = Join-Path $InstDir 'instance.cfg'
     $javaw = if ($IsWin) { Join-Path $JavaDir 'bin\javaw.exe' } else { Join-Path $JavaDir 'bin/java' }
-    $pre = '$INST_JAVA -jar $INST_MC_DIR/packwiz-installer-bootstrap.jar --bootstrap-no-update --bootstrap-main-jar $INST_MC_DIR/packwiz-installer.jar --pack-folder $INST_MC_DIR --multimc-folder $INST_DIR -g ' + "$Servidor/pack.toml"
     Set-IniKeys $cfg ([ordered]@{
         InstanceType = 'OneSix'; name = 'Pugcraft'; iconKey = 'default'
-        OverrideCommands = 'true'; PreLaunchCommand = $pre
+        # el modpack ya lo pone al dia Pugcraft antes de abrir Freesm: repetirlo al lanzar costaba otro minuto
+        OverrideCommands = 'false'; PreLaunchCommand = ''
         OverrideMemory = 'true'; MinMemAlloc = '2048'; MaxMemAlloc = "$RamMB"
         OverrideJavaArgs = 'true'; JvmArgs = '-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=30 -XX:G1ReservePercent=20'
         OverrideJavaLocation = 'true'; JavaPath = $javaw.Replace('\', '/'); AutomaticJava = 'false'; IgnoreJavaCompatibility = 'true'
@@ -469,6 +469,13 @@ function Update-Pack($remoto, $herr) {
         $pj = Join-Path $Mc 'packwiz.json'
         if (Test-Path -LiteralPath $pj) { Remove-Item -LiteralPath $pj -Force }
         Write-Log 'Reparacion: se revisara cada archivo'
+    }
+    # misma version ya instalada entera: no hace falta revisar los ~12.000 archivos uno a uno (Reparar si lo hace)
+    $ins = Read-JsonSafe (Join-Path $Datos 'instalado.json')
+    if (-not $Reparar -and $ins -and [string]$ins.version -eq [string]$remoto.version -and [string]$ins.neoforge -eq [string]$remoto.neoforge -and
+        (Test-Path -LiteralPath (Join-Path $Mc 'packwiz.json')) -and (Test-Path -LiteralPath (Join-Path $Mc 'mods'))) {
+        Write-Log "Modpack $($remoto.version) ya instalado: no se revisan los archivos"
+        return
     }
     $javaExe = if ($JavaPrueba) { $JavaPrueba } elseif ($IsWin) { Join-Path $JavaDir 'bin\java.exe' } else { Join-Path $JavaDir 'bin/java' }
     Set-Avance 'mods' -1 'Leyendo la lista de archivos' ''
