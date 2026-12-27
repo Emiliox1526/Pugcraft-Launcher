@@ -110,7 +110,34 @@ function Update-SinUso {
             Save-Json $cachePath $cache
         } catch { Say "No se pudo preguntar a Modrinth qué mods sirven en el servidor ($($_.Exception.Message)); se dejan todos." 'Yellow' }
     }
-    foreach ($k in $porHash.Keys) { if ($cache[$k] -eq 'unsupported') { $script:SinUso[$porHash[$k].ToLowerInvariant()] = $true } }
+    $cambio = $false
+    foreach ($k in $porHash.Keys) {
+        if ($cache[$k] -ne 'unsupported') { continue }
+        # si abre un canal de red, el juego del jugador lo exige tambien en el servidor para dejarle entrar
+        if (-not $cache.ContainsKey("red:$k")) {
+            $j = $jars | Where-Object { $_.Name -eq $porHash[$k] } | Select-Object -First 1
+            $cache["red:$k"] = [string](Test-UsaRed $j.FullName); $cambio = $true
+        }
+        if ($cache["red:$k"] -ne 'True') { $script:SinUso[$porHash[$k].ToLowerInvariant()] = $true }
+    }
+    if ($cambio) { Save-Json $cachePath $cache }
+}
+
+function Test-UsaRed([string]$jar) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    try {
+        $z = [System.IO.Compression.ZipFile]::OpenRead($jar)
+        try {
+            foreach ($e in $z.Entries) {
+                if (-not $e.FullName.EndsWith('.class')) { continue }
+                $s = $e.Open(); $ms = New-Object System.IO.MemoryStream
+                try { $s.CopyTo($ms) } finally { $s.Dispose() }
+                $txt = [System.Text.Encoding]::ASCII.GetString($ms.ToArray())
+                if ($txt.Contains('PayloadRegistrar') -or $txt.Contains('RegisterPayloadHandlersEvent')) { return $true }
+            }
+        } finally { $z.Dispose() }
+    } catch { }
+    $false
 }
 
 function Test-SoloCliente([string]$jar, $lista) {

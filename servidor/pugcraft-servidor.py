@@ -183,7 +183,33 @@ def actualizar_sin_uso():
             guardar_json(LADOS, cache)
         except Exception as e:
             say('No se pudo preguntar a Modrinth qué mods sirven en el servidor (%s); se dejan todos.' % e)
-    sin_uso = {n.lower() for k, n in por_hash.items() if cache.get(k) == 'unsupported'}
+    sin_uso = {n.lower() for k, n in por_hash.items() if cache.get(k) == 'unsupported' and not usa_red(k, n)}
+
+
+def usa_red(h, n):
+    """Si el mod abre un canal de red, el juego del jugador lo exige tambien en el servidor para dejarle entrar
+    ("This channel is missing on the server side"), aunque Modrinth diga que en el servidor no hace nada."""
+    cache = leer_json(LADOS) or {}
+    if ('red:' + h) in cache:
+        return cache['red:' + h]
+    red = False
+    for d in (MODS, APARTE):
+        f = os.path.join(d, n)
+        if os.path.exists(f):
+            try:
+                with zipfile.ZipFile(f) as z:
+                    for e in z.namelist():
+                        if e.endswith('.class'):
+                            b = z.read(e)
+                            if b'PayloadRegistrar' in b or b'RegisterPayloadHandlersEvent' in b:
+                                red = True
+                                break
+            except Exception:
+                pass
+            break
+    cache['red:' + h] = red
+    guardar_json(LADOS, cache)
+    return red
 
 
 def es_solo_cliente(jar, lista):

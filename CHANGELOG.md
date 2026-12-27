@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.7.9
+
+**Servidor de Minecraft**
+
+- Los mods que Modrinth marca como «no hacen nada en el servidor» se quedan igualmente si abren un canal de red (por ejemplo Loot Journal): sin ellos, el juego del jugador no deja entrar («This channel is missing on the server side»).
+- En Linux, si el servidor no llega a arrancar, espera a la siguiente versión del modpack y lo vuelve a intentar solo.
+
 ## 1.7.8
 
 **Jugadores**
