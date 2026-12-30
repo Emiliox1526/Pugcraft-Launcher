@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.7.16
+
+**Launcher y administrador**
+
+- Funciona con Minecraft 26.x y NeoForge 26.x: el panel prepara el Java que pide cada versión (Java 25 para la 26.x, Java 21 para la 1.21.1) y el launcher ya no fija una versión vieja de LWJGL.
+- Se puede publicar un modpack vacío (solo NeoForge, sin mods) la primera vez.
+
 ## 1.7.15
 
 **Administrador**

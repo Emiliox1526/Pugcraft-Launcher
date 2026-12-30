@@ -361,7 +361,6 @@ function Initialize-Instancia($remoto) {
         $j = @"
 {
   "components": [
-    { "uid": "org.lwjgl3", "version": "3.3.3", "dependencyOnly": true },
     { "uid": "net.minecraft", "version": "$($remoto.minecraft)", "important": true },
     { "uid": "net.neoforged", "version": "$($remoto.neoforge)" }
   ],

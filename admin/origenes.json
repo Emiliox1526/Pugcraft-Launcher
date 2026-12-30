@@ -18,5 +18,10 @@
     "nombre": "packwiz-installer 0.5.14",
     "url": "https://github.com/packwiz/packwiz-installer/releases/download/v0.5.14/packwiz-installer.jar",
     "sha256": "c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598"
+  },
+  "java25": {
+    "nombre": "Java 25 (Eclipse Temurin 25.0.5.1+2)",
+    "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip",
+    "sha256": "3260a1b9899f30ac80d737daafc053042c525249f52d066101fbf81d78d73f25"
   }
 }

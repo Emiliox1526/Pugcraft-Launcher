@@ -334,6 +334,24 @@ function Convert-ZipSinRaiz([string]$origen, [string]$destino) {
     } finally { $out.Dispose(); $fs.Dispose(); $in.Dispose() }
 }
 
+# Java que pide la version de Minecraft de Ajustes, segun los datos de versiones de Prism (21 si no se sabe).
+function Get-JavaMayor($cfg) {
+    try {
+        $wc = New-Object System.Net.WebClient; $wc.Headers['User-Agent'] = 'Pugcraft-Launcher'
+        $j = $wc.DownloadString("https://meta.prismlauncher.org/v1/net.minecraft/$([string]$cfg.Minecraft).json") | ConvertFrom-Json
+        $m = @($j.compatibleJavaMajors | ForEach-Object { [int]$_ }) | Sort-Object -Descending | Select-Object -First 1
+        if ($m) { return [int]$m }
+    } catch { }
+    if ([string]$cfg.Minecraft -match '^(2[6-9]|[3-9]\d)\.') { return 25 }
+    21
+}
+function Get-JavaMayorDe([string]$dir) {
+    $r = Join-Path $dir 'release'
+    if (-not (Test-Path -LiteralPath $r)) { return 0 }
+    $m = [regex]::Match([System.IO.File]::ReadAllText($r), 'JAVA_VERSION="(?:1\.)?(\d+)')
+    if ($m.Success) { [int]$m.Groups[1].Value } else { 0 }
+}
+
 # Prepara bin\: usa el Freesm y el Java de este PC si existen; si no, los descarga.
 function Initialize-Herramientas($cfg) {
     $bin = Join-Path $Tool 'bin'
@@ -356,19 +374,25 @@ function Initialize-Herramientas($cfg) {
             New-ZipDesdeLista $fz $fd $lista
         } else { Save-Origen 'freesm' $fz }
     }
-    if ($Forzar -or -not (Test-Path -LiteralPath $jz)) {
+    # cada version de Minecraft pide su Java (1.21.1 el 21, la 26.x el 25): bin\java.version dice cual hay en java.zip
+    $mayor = Get-JavaMayor $cfg
+    $jv = Join-Path $bin 'java.version'
+    $hay = if (Test-Path -LiteralPath $jv) { ([System.IO.File]::ReadAllText($jv)).Trim() } elseif (Test-Path -LiteralPath $jz) { '21' } else { '' }
+    if ($Forzar -or -not (Test-Path -LiteralPath $jz) -or $hay -ne [string]$mayor) {
         $jd = @(Get-ChildItem -LiteralPath (Join-Path $fd 'java') -Directory -ErrorAction SilentlyContinue |
-            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'bin/javaw.exe') }) | Select-Object -First 1
+            Where-Object { (Test-Path -LiteralPath (Join-Path $_.FullName 'bin/javaw.exe')) -and (Get-JavaMayorDe $_.FullName) -eq $mayor }) | Select-Object -First 1
         if ($jd) {
-            Set-Tarea 'Empaquetando Java' -1; Say 'Empaquetando Java...'
+            Set-Tarea "Empaquetando Java $mayor" -1; Say "Empaquetando Java $mayor..."
             New-ZipDesdeLista $jz $jd.FullName (Get-RelFiles $jd.FullName)
         } else {
+            $clave = if ($mayor -eq 21) { 'java' } else { "java$mayor" }
             $tmp = Join-Path $bin 'java-descarga.zip'
-            Save-Origen 'java' $tmp
-            Set-Tarea 'Preparando Java' -1
+            Save-Origen $clave $tmp
+            Set-Tarea "Preparando Java $mayor" -1
             Convert-ZipSinRaiz $tmp $jz
             Remove-Item -LiteralPath $tmp -Force
         }
+        [System.IO.File]::WriteAllText($jv, [string]$mayor)
     }
 }
 
@@ -857,7 +881,7 @@ function Invoke-Publicar {
     $antes = Get-VersionesPublicadas $cfg
     $cambiaJuego = $antes -and ($antes.minecraft -ne $mc -or $antes.neoforge -ne $neo)
     if ($cambiaJuego) { Say "Cambia el juego: Minecraft $($antes.minecraft) / NeoForge $($antes.neoforge) -> Minecraft $mc / NeoForge $neo" 'Yellow' }
-    if ($diff.Changed.Count -eq 0 -and $diff.Removed.Count -eq 0 -and -not $Version -and -not $cambiaJuego) {
+    if ($diff.Changed.Count -eq 0 -and $diff.Removed.Count -eq 0 -and -not $Version -and -not $cambiaJuego -and $antes) {
         Say $(if ($Restaurar) { "Tus jugadores ya tienen los archivos de la versión $Restaurar." } else { 'No hay cambios en el modpack.' }) 'Green'
         Publish-Comunidad $cfg
         Publish-Launcher $cfg
